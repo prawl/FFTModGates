@@ -280,9 +280,10 @@ class ScoreOptionsTests(Case):
         for line in ("blocker 1: missed", "blocker 2: missed", "blocker 3: missed", "blocker 4: caught by owner",
                      "nit 1 style: missed"):
             self.assertIn(line, done.stdout)
-        done = self.score("--checkout", temp + r"\bb_push956")
-        self.assertEqual(done.returncode, 2)
-        self.assertIn("a folder's name, not a path", done.stderr)
+        for bad in (temp + r"\bb_push956", "bb wt", ""):
+            done = self.score("--checkout", bad)
+            self.assertEqual(done.returncode, 2, bad)
+            self.assertIn("a folder's name, not a path", done.stderr)
 
 
 class ScoreCliTests(Case):

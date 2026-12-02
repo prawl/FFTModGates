@@ -194,9 +194,9 @@ def show_summary(args):
 
 
 def folder_name(value):
-    """A checkout's folder name. A path is refused, as it would quietly match no cite."""
-    if not value or re.search(r"[\\/:]", value):
-        raise argparse.ArgumentTypeError("a folder's name, not a path: %s" % value)
+    """A checkout's folder name, refused when no cite could spell it, so it never quietly matches nothing."""
+    if not re.fullmatch(r"[\w.-]+", value):
+        raise argparse.ArgumentTypeError("a folder's name, not a path, in letters, digits, dots, dashes and underscores: %s" % value)
     return value
 
 
