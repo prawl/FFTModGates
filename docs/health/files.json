@@ -1,5 +1,5 @@
 {
- "sha": "df0a936",
+ "sha": "48db51e",
  "date": "2026-12-02",
  "columns": [
   "comments",
@@ -20,7 +20,7 @@
   "tools/doc_score.py": [0, 0, 173, 0, 0],
   "tools/doc_tree.py": [0, 0, 122, 0, 0],
   "tools/health.py": [16, 2, 1113, 0, 1],
-  "tools/manifest.py": [1, 1, 83, 0, 0],
+  "tools/manifest.py": [1, 1, 85, 0, 0],
   "tools/style_rules.py": [1, 1, 136, 0, 0],
   "tools/style_scan.py": [1, 1, 153, 0, 0]
  }

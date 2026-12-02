@@ -1,4 +1,6 @@
 """The rulebook around the doc check: the pipeline gate that runs it, and health.py counting Python tests."""
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -8,6 +10,7 @@ from unittest import mock
 
 from git_fixture import TOOLS, Case, rules_list
 import health  # noqa: E402
+import manifest  # noqa: E402
 
 GATES = os.path.join(os.path.dirname(TOOLS), "pipeline", "gates.ps1")
 RULES = {"prod": "Prod/", "tests": "Tests/", "ticketPrefix": "XX", "projects": [], "testProjects": [],
@@ -70,6 +73,24 @@ class HealthTests(Case):
         self.assertEqual(health.SCRIPT, elsewhere)
         health.configure(self.repo.root)
         self.assertEqual(health.SCRIPT, os.path.abspath(health.__file__))
+
+
+class ManifestTests(Case):
+    def test_a_python_cache_in_a_checkout_is_not_drift_even_with_no_ignore_rule(self):
+        self.repo.write("tools/a.py", "x = 1\n")
+        self.repo.commit()
+        empty = os.path.join(self.repo.root, ".git", "no_ignore")
+        open(empty, "w").close()
+        no_ignore = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.excludesFile", "GIT_CONFIG_VALUE_0": empty}
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, no_ignore), contextlib.redirect_stdout(out):
+            manifest.write(self.repo.root)
+            self.repo.write("tools/__pycache__/a.cpython-315.pyc", "cache")
+            self.assertEqual(manifest.verify(self.repo.root), 0, out.getvalue())
+            self.repo.write("tools/b.py", "y = 2\n")
+            self.assertEqual(manifest.verify(self.repo.root), 1)
+        self.assertIn("unlisted: tools/b.py", out.getvalue())
+        self.assertNotIn("__pycache__", out.getvalue())
 
 
 if __name__ == "__main__":
