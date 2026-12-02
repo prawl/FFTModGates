@@ -94,10 +94,31 @@ class MatchTests(unittest.TestCase):
     def test_a_cite_written_as_a_full_path_resolves_to_the_tree_path_it_ends_with(self):
         kinds = {"owner": "term"}
         hits = [self.hit("docs/TODO.md", 4, "owner"), self.hit("other/TODO.md", 2, "owner")]
-        self.assertEqual(doc_score.caught_by(r"`C:\Dev\Repo\docs\TODO.md:4` says owner", hits, kinds, self.PATHS), ["owner"])
-        self.assertEqual(doc_score.caught_by("/home/me/Repo/other/TODO.md:2 says owner", hits, kinds, self.PATHS), ["owner"])
-        self.assertEqual(doc_score.caught_by(r"C:\Dev\Repo\docs\TODO.md:2 says owner", hits, kinds, self.PATHS), [])
-        self.assertEqual(doc_score.caught_by(r"C:\Dev\Repo\mydocs\TODO.md:4 says owner", hits, kinds, self.PATHS), [])
+        def caught(text):
+            return doc_score.caught_by(text, hits, kinds, self.PATHS, "Repo")
+        self.assertEqual(caught(r"`C:\Dev\Repo\docs\TODO.md:4` says owner"), ["owner"])
+        self.assertEqual(caught("/home/me/repo/other/TODO.md:2 says owner"), ["owner"])
+        self.assertEqual(caught(r"C:\Dev\Repo\docs\TODO.md:2 says owner"), [])
+        self.assertEqual(caught(r"C:\Dev\Repo\mydocs\TODO.md:4 says owner"), [])
+
+    def test_a_copy_of_a_file_or_another_repos_full_path_never_takes_this_repos_hit(self):
+        kinds = {"dead-path": "path", "stale-location": "claim"}
+        paths = ["README.md", "gates/README.md", "docs/CHANGELOG.md", "gates/docs/CHANGELOG.md"]
+        hits = [self.hit("README.md", 17, "dead-path"), self.hit("docs/CHANGELOG.md", 23, "stale-location")]
+        def caught(text, repo="FFTBattleBrain"):
+            return doc_score.caught_by(text, hits, kinds, paths, repo)
+        self.assertEqual(caught("gates/README.md:17 is stale"), [])
+        self.assertEqual(caught(r"C:\Dev\FFTModGates\README.md:17 is stale"), [])
+        self.assertEqual(caught(r"C:\Dev\FFTModGates\docs\CHANGELOG.md:23 is stale"), [])
+        self.assertEqual(caught(r"C:\Dev\FFTBattleBrain\gates\docs\CHANGELOG.md:23 is stale"), [])
+        self.assertEqual(caught(r"C:\Dev\FFTBattleBrain\README.md:17 is stale"), ["dead-path"])
+        self.assertEqual(caught(r"C:\Dev\FFTBattleBrain\docs\CHANGELOG.md:23 is stale"), ["stale-location"])
+        self.assertEqual(caught(r"C:\Dev\FFTBattleBrain\README.md:17 is stale", repo=None), [])
+        self.assertEqual(caught("CHANGELOG.md:23 is stale"), ["stale-location"])
+        self.assertEqual(caught("docs/CHANGELOG.md:23 is stale"), ["stale-location"])
+        self.assertEqual(caught(r"C:\Dev\OldFFTBattleBrain\README.md:17 is stale"), [])
+        nested = paths + ["vendor/FFTBattleBrain/README.md"]
+        self.assertEqual(doc_score.caught_by("FFTBattleBrain/README.md:17", hits, kinds, nested, "FFTBattleBrain"), [])
 
 
 class LogTests(unittest.TestCase):
@@ -230,8 +251,10 @@ class ScoreCliTests(Case):
         self.repo.write("docs/CHANGELOG.md", "- row\n  fixed.\n")
         self.repo.commit()
         self.repo.write("docs/doc_check.json", json.dumps(rules_list({"id": "stale-location", "kind": "claim"})))
-        self.repo.write("verdict.txt", "FIX-NEEDED\n\nTHUMBS DOWN\n1. `docs/CHANGELOG.md:2` is false.\n\n"
-                        "NIT process: late refs.\n")
+        inside = os.path.join(self.repo.root, "docs", "CHANGELOG.md")
+        beside = os.path.join(os.path.dirname(self.repo.root), "Other", "docs", "CHANGELOG.md")
+        self.repo.write("verdict.txt", "FIX-NEEDED\n\nTHUMBS DOWN\n1. `docs/CHANGELOG.md:2` is false.\n"
+                        "2. `%s:2` is false.\n3. `%s:2` is false.\n\nNIT process: late refs.\n" % (inside, beside))
         log = os.path.join(self.repo.root, "metrics.log")
         cmd = [sys.executable, os.path.join(TOOLS, "doc_check.py"), "score", "--repo", self.repo.root,
                "--rev", reviewed, "--verdict", os.path.join(self.repo.root, "verdict.txt"), "--stage", "s1",
@@ -239,10 +262,12 @@ class ScoreCliTests(Case):
         done = subprocess.run(cmd, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("blocker 1: caught by stale-location", done.stdout)
+        self.assertIn("blocker 2: caught by stale-location", done.stdout)
+        self.assertIn("blocker 3: missed", done.stdout)
         self.assertIn("nit 1 process: missed", done.stdout)
         with open(log, encoding="utf-8") as handle:
             written = handle.read()
-        self.assertTrue(written.startswith("2026-12-02 03:36:18 | %s | s1 | round 1 | FIX-NEEDED | %s | blockers 1, caught 1"
+        self.assertTrue(written.startswith("2026-12-02 03:36:18 | %s | s1 | round 1 | FIX-NEEDED | %s | blockers 3, caught 2"
                                            % (os.path.basename(self.repo.root), reviewed[:8])))
         done = subprocess.run([sys.executable, os.path.join(TOOLS, "doc_check.py"), "summary", "--log", log],
                               capture_output=True, text=True)

@@ -256,11 +256,13 @@ reader can judge goes under `judgment` and stays with the reviewers.
 After each review round, `score` runs the check on the commit the review read, with today's list,
 and matches every blocker and nit in the verdict against the hits. A finding counts as caught when
 a hit sits inside a line range it cites, give or take one line, or when it names a capped page
-that has a hit and speaks of its size (cap, characters, size, room, headroom, bytes). A cite may
-name the file relative to the repo or by a full path that ends in that relative path. A nit runs
-on over the lines it wraps onto until a blank line, the next nit, a list item or a new part (a
-line starting `#`, `**`, THUMBS UP or DOWN, or "not checked"). A finding that is part judgment
-and part checkable counts as caught.
+that has a hit and speaks of its size (cap, characters, size, room, headroom, bytes). A cite that
+names a file's exact repo path means that file alone; a shorter one means every file it is the
+tail of. Any other cite is read as a full path and counts only when the folder just before the
+repo path is the scored repo's own, so a cite into another repo, or into a copy kept under
+`gates/`, never takes this repo's hit. A nit runs on over the lines it wraps onto until a blank
+line, the next nit, a numbered item or a new part (a line starting `#`, `**`, THUMBS UP or DOWN,
+or "not checked"). A finding that is part judgment and part checkable counts as caught.
 
 ```
 python gates/tools/doc_check.py score --verdict review_r1.txt --rev a016470d --stage BB-merge-main-1202 \

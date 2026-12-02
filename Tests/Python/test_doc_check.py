@@ -337,16 +337,19 @@ class ListTests(unittest.TestCase):
         self.assertEqual(self.check(dict(good, mode="warn"))["mode"], "warn")
         self.assertEqual(self.check(good)["source"], "list.json")
 
-    def test_each_fault_in_a_list_is_refused_with_the_list_named(self):
-        rule = {"id": "w", "kind": "path"}
-        faults = [[], {"rules": [rule], "extra": 1}, {"rules": [{"kind": "path"}]},
-                  {"rules": [{"id": "c", "kind": "cap", "file": "docs/R.md"}]},
-                  {"rules": [rule], "allow": [{"rule": "nope", "file": "f", "text": "t", "why": "y"}]},
-                  {"rules": [rule], "allow": [{"rule": "w", "file": "f", "text": "t"}]}]
-        for data in faults:
-            with self.assertRaises(doc_check.ListError) as caught:
+    def test_each_fault_in_a_list_is_refused_for_its_own_reason_with_the_list_named(self):
+        scope, rule = {"scope": ["docs/"]}, {"id": "w", "kind": "path"}
+        faults = [([], "unknown top level keys"), (dict(scope, rules=[rule], extra=1), "unknown top level keys"),
+                  (dict(scope, rules=[{"kind": "path"}]), "needs an id and a kind"),
+                  (dict(scope, rules=[{"id": "c", "kind": "cap", "file": "docs/R.md"}]), "a cap rule takes"),
+                  (dict(scope, rules=[rule], allow=[{"rule": "nope", "file": "f", "text": "t", "why": "y"}]), "an allow entry"),
+                  (dict(scope, rules=[rule], allow=[{"rule": "w", "file": "f", "text": "t"}]), "an allow entry"),
+                  (dict(scope, rules=[rule], allow=[3]), "an allow entry")]
+        for data, reason in faults:
+            with self.assertRaises(doc_check.ListError, msg=json.dumps(data)) as caught:
                 self.check(data)
             self.assertIn("doc check list list.json", str(caught.exception))
+            self.assertIn(reason, str(caught.exception))
 
     def test_a_value_of_the_wrong_type_or_a_missing_scope_is_refused_not_crashed_on(self):
         scope = {"scope": ["docs/"]}

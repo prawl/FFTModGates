@@ -5,13 +5,14 @@
       runs the check on the commit the review read, with today's list, and matches each blocker
       and NIT of the verdict against its hits. A finding counts as caught when a hit sits inside a
       line range it cites, give or take one line, or when it names a capped page that has a hit
-      and speaks of the page's size. Prints each finding and the round's log line, and appends the line to --log.
+      and speaks of the page's size. A cite names a tree path, a tail of one, or a full path through
+      the repo's own folder. Prints each finding and the round's log line, and appends the line to --log.
   python gates/tools/doc_check.py summary --log FILE
       rounds to pass per stage, the blockers and nits caught, and nits by class per repo.
 
 The verdict is read in the verify phase's answer format: SHIP or FIX-NEEDED first, the numbered
 list after THUMBS DOWN (or under a Blockers heading), and a "NIT <class>: <text>" line a nit, its
-text running on over the lines it wraps onto until a blank line or the next part.
+text running on over the lines it wraps onto until a blank line, a numbered item or the next part.
 """
 import collections
 import datetime
@@ -88,11 +89,20 @@ def cites(text):
     return found
 
 
-def caught_by(text, hits, kinds, paths):
+def resolve(name, paths, repo):
+    """The tree files a cite names. A longer path counts only through the repo's own folder, as copies and other repos share names."""
+    if name in paths:
+        return {name}
+    tails = {p for p in paths if p.endswith("/" + name)}
+    return tails or {p for p in paths if name.endswith("/" + p) and repo
+                     and name[:-len(p) - 1].rsplit("/", 1)[-1].lower() == repo.lower()}
+
+
+def caught_by(text, hits, kinds, paths, repo=None):
     """The rules whose hits fall on the lines a finding cites, or on a capped page whose size it speaks of."""
     rules = set()
     for name, first, last in cites(text):
-        files = {p for p in paths if p == name or p.endswith("/" + name) or name.endswith("/" + p)}
+        files = resolve(name, paths, repo)
         for hit in hits:
             if hit.path not in files:
                 continue
@@ -156,14 +166,15 @@ def score(args, load, run):
     kinds = {r["id"]: r["kind"] for r in lst.get("rules", [])}
     with open(args.verdict, encoding="utf-8-sig") as handle:
         review = parse(handle.read())
-    caught = {"b": [caught_by(t, hits, kinds, tree.paths) for t in review.blockers],
-              "n": [caught_by(t, hits, kinds, tree.paths) for _, t in review.nits]}
+    folder = os.path.basename(os.path.abspath(args.repo))
+    caught = {"b": [caught_by(t, hits, kinds, tree.paths, folder) for t in review.blockers],
+              "n": [caught_by(t, hits, kinds, tree.paths, folder) for _, t in review.nits]}
     for i, (text, got) in enumerate(zip(review.blockers, caught["b"]), 1):
         print("blocker %d: %s | %s" % (i, "caught by " + ", ".join(got) if got else "missed", text[:100]))
     for i, ((cls, text), got) in enumerate(zip(review.nits, caught["n"]), 1):
         print("nit %d %s: %s | %s" % (i, cls, "caught by " + ", ".join(got) if got else "missed", text[:100]))
     when = args.when or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    name = args.name or os.path.basename(os.path.abspath(args.repo))
+    name = args.name or folder
     line = log_line(when, name, args.stage, args.round, review, tree.tip[:8], caught, lst["source"])
     print(line)
     if args.log:
