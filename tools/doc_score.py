@@ -1,12 +1,13 @@
 """Score a review against the doc check: which of its findings the check would have caught, one log line a round.
 
   python gates/tools/doc_check.py score --verdict FILE --rev SHA --stage NAME --round N [--repo DIR]
-      [--list FILE] [--log FILE] [--when "YYYY-MM-DD HH:MM:SS"] [--name REPO]
+      [--list FILE] [--log FILE] [--when "YYYY-MM-DD HH:MM:SS"] [--name REPO] [--checkout NAME]...
       runs the check on the commit the review read, with today's list, and matches each blocker
       and NIT of the verdict against its hits. A finding counts as caught when a hit sits inside a
       line range it cites, give or take one line, or when it names a capped page that has a hit
       and speaks of the page's size. A cite names a tree path, a tail of one, or a full path through
-      the repo's own folder. Prints each finding and the round's log line, and appends the line to --log.
+      the repo's own folder or a folder named by --checkout, the name alone, such as the reviewer's
+      temporary checkout. Prints each finding and the round's log line, and appends the line to --log.
   python gates/tools/doc_check.py summary --log FILE
       rounds to pass per stage, the blockers and nits caught, and nits by class per repo.
 
@@ -14,6 +15,7 @@ The verdict is read in the verify phase's answer format: SHIP or FIX-NEEDED firs
 list after THUMBS DOWN (or under a Blockers heading), and a "NIT <class>: <text>" line a nit, its
 text running on over the lines it wraps onto until a blank line, a numbered item or the next part.
 """
+import argparse
 import collections
 import datetime
 import os
@@ -89,20 +91,21 @@ def cites(text):
     return found
 
 
-def resolve(name, paths, repo):
-    """The tree files a cite names. A longer path counts only through the repo's own folder, as copies and other repos share names."""
+def resolve(name, paths, folders):
+    """The tree files a cite names. A longer path counts only through a folder named as this repo, as copies and other repos share names."""
     if name in paths:
         return {name}
     tails = {p for p in paths if p.endswith("/" + name)}
-    return tails or {p for p in paths if name.endswith("/" + p) and repo
-                     and name[:-len(p) - 1].rsplit("/", 1)[-1].lower() == repo.lower()}
+    names = {f.lower() for f in folders}
+    return tails or {p for p in paths if name.endswith("/" + p)
+                     and name[:-len(p) - 1].rsplit("/", 1)[-1].lower() in names}
 
 
-def caught_by(text, hits, kinds, paths, repo=None):
+def caught_by(text, hits, kinds, paths, folders=()):
     """The rules whose hits fall on the lines a finding cites, or on a capped page whose size it speaks of."""
     rules = set()
     for name, first, last in cites(text):
-        files = resolve(name, paths, repo)
+        files = resolve(name, paths, folders)
         for hit in hits:
             if hit.path not in files:
                 continue
@@ -167,8 +170,9 @@ def score(args, load, run):
     with open(args.verdict, encoding="utf-8-sig") as handle:
         review = parse(handle.read())
     folder = os.path.basename(os.path.abspath(args.repo))
-    caught = {"b": [caught_by(t, hits, kinds, tree.paths, folder) for t in review.blockers],
-              "n": [caught_by(t, hits, kinds, tree.paths, folder) for _, t in review.nits]}
+    folders = [folder] + args.checkout
+    caught = {"b": [caught_by(t, hits, kinds, tree.paths, folders) for t in review.blockers],
+              "n": [caught_by(t, hits, kinds, tree.paths, folders) for _, t in review.nits]}
     for i, (text, got) in enumerate(zip(review.blockers, caught["b"]), 1):
         print("blocker %d: %s | %s" % (i, "caught by " + ", ".join(got) if got else "missed", text[:100]))
     for i, ((cls, text), got) in enumerate(zip(review.nits, caught["n"]), 1):
@@ -189,6 +193,13 @@ def show_summary(args):
     return 0
 
 
+def folder_name(value):
+    """A checkout's folder name. A path is refused, as it would quietly match no cite."""
+    if not value or re.search(r"[\\/:]", value):
+        raise argparse.ArgumentTypeError("a folder's name, not a path: %s" % value)
+    return value
+
+
 def add_parsers(verbs, load, run):
     one = verbs.add_parser("score")
     for flag in ("--verdict", "--rev", "--stage"):
@@ -197,6 +208,7 @@ def add_parsers(verbs, load, run):
     for flag in ("--list", "--log", "--when", "--name"):
         one.add_argument(flag)
     one.add_argument("--repo", default=".")
+    one.add_argument("--checkout", action="append", default=[], type=folder_name)
     one.set_defaults(go=lambda args: score(args, load, run))
     two = verbs.add_parser("summary")
     two.add_argument("--log", required=True)

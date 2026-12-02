@@ -259,8 +259,11 @@ a hit sits inside a line range it cites, give or take one line, or when it names
 that has a hit and speaks of its size (cap, characters, size, room, headroom, bytes). A cite that
 names a file's exact repo path means that file alone; a shorter one means every file it is the
 tail of. Any other cite is read as a full path and counts only when the folder just before the
-repo path is the scored repo's own, so a cite into another repo, or into a copy kept under
-`gates/`, never takes this repo's hit. A nit runs on over the lines it wraps onto until a blank
+repo path is the scored repo's own or one named with `--checkout`, so a cite into another repo, or
+into a copy kept under `gates/`, never takes this repo's hit. A review that read a temporary
+checkout cites full paths through it, such as `Temp\bb_push956\docs\TAPE_SPEC.md:108`, and those
+miss unless the score names that folder: `--checkout bb_push956`, once per folder, the name and
+not its path. A nit runs on over the lines it wraps onto until a blank
 line, the next nit, a numbered item or a new part (a line starting `#`, `**`, THUMBS UP or DOWN,
 or "not checked"). A finding that is part judgment and part checkable counts as caught.
 

@@ -95,7 +95,7 @@ class MatchTests(unittest.TestCase):
         kinds = {"owner": "term"}
         hits = [self.hit("docs/TODO.md", 4, "owner"), self.hit("other/TODO.md", 2, "owner")]
         def caught(text):
-            return doc_score.caught_by(text, hits, kinds, self.PATHS, "Repo")
+            return doc_score.caught_by(text, hits, kinds, self.PATHS, ["Repo"])
         self.assertEqual(caught(r"`C:\Dev\Repo\docs\TODO.md:4` says owner"), ["owner"])
         self.assertEqual(caught("/home/me/repo/other/TODO.md:2 says owner"), ["owner"])
         self.assertEqual(caught(r"C:\Dev\Repo\docs\TODO.md:2 says owner"), [])
@@ -105,22 +105,37 @@ class MatchTests(unittest.TestCase):
         kinds = {"dead-path": "path", "stale-location": "claim"}
         paths = ["README.md", "gates/README.md", "docs/CHANGELOG.md", "gates/docs/CHANGELOG.md"]
         hits = [self.hit("README.md", 17, "dead-path"), self.hit("docs/CHANGELOG.md", 23, "stale-location")]
-        def caught(text, repo="FFTBattleBrain"):
-            return doc_score.caught_by(text, hits, kinds, paths, repo)
+        def caught(text, folders=("FFTBattleBrain",)):
+            return doc_score.caught_by(text, hits, kinds, paths, folders)
         self.assertEqual(caught("gates/README.md:17 is stale"), [])
         self.assertEqual(caught(r"C:\Dev\FFTModGates\README.md:17 is stale"), [])
         self.assertEqual(caught(r"C:\Dev\FFTModGates\docs\CHANGELOG.md:23 is stale"), [])
         self.assertEqual(caught(r"C:\Dev\FFTBattleBrain\gates\docs\CHANGELOG.md:23 is stale"), [])
         self.assertEqual(caught(r"C:\Dev\FFTBattleBrain\README.md:17 is stale"), ["dead-path"])
         self.assertEqual(caught(r"C:\Dev\FFTBattleBrain\docs\CHANGELOG.md:23 is stale"), ["stale-location"])
-        self.assertEqual(caught(r"C:\Dev\FFTBattleBrain\README.md:17 is stale", repo=None), [])
+        self.assertEqual(caught(r"C:\Dev\FFTBattleBrain\README.md:17 is stale", folders=()), [])
         self.assertEqual(caught("CHANGELOG.md:23 is stale"), ["stale-location"])
         self.assertEqual(caught("docs/CHANGELOG.md:23 is stale"), ["stale-location"])
         self.assertEqual(caught(r"C:\Dev\OldFFTBattleBrain\README.md:17 is stale"), [])
         self.assertEqual(caught("./README.md:17 is stale"), ["dead-path"])
         self.assertEqual(caught(r".\docs\CHANGELOG.md:23 is stale"), ["stale-location"])
         nested = paths + ["vendor/FFTBattleBrain/README.md"]
-        self.assertEqual(doc_score.caught_by("FFTBattleBrain/README.md:17", hits, kinds, nested, "FFTBattleBrain"), [])
+        self.assertEqual(doc_score.caught_by("FFTBattleBrain/README.md:17", hits, kinds, nested, ["FFTBattleBrain"]), [])
+
+    def test_a_full_path_through_a_named_checkout_counts_as_this_repo_and_an_unnamed_one_still_misses(self):
+        kinds = {"stale-location": "claim"}
+        paths = ["docs/CHANGELOG.md", "gates/docs/CHANGELOG.md"]
+        hits = [self.hit("docs/CHANGELOG.md", 23, "stale-location")]
+        def caught(text, folders=("FFTBattleBrain", "bb_push956", "bb_wt_attacks")):
+            return doc_score.caught_by(text, hits, kinds, paths, folders)
+        temp = r"C:\Users\me\AppData\Local\Temp"
+        self.assertEqual(caught(temp + r"\bb_push956\docs\CHANGELOG.md:23 is stale"), ["stale-location"])
+        self.assertEqual(caught(temp + r"\BB_WT_ATTACKS\docs\CHANGELOG.md:23 is stale"), ["stale-location"])
+        self.assertEqual(caught(r"C:\Dev\FFTBattleBrain\docs\CHANGELOG.md:23 is stale"), ["stale-location"])
+        self.assertEqual(caught(temp + r"\bb_wt_winlog\docs\CHANGELOG.md:23 is stale"), [])
+        self.assertEqual(caught(temp + r"\bb_push956\gates\docs\CHANGELOG.md:23 is stale"), [])
+        self.assertEqual(caught(temp + r"\bb_push956\docs\CHANGELOG.md:23 is stale", ("FFTBattleBrain",)), [])
+        self.assertEqual(caught(temp + r"\old_bb_push956\docs\CHANGELOG.md:23 is stale"), [])
 
 
 class LogTests(unittest.TestCase):
@@ -242,6 +257,32 @@ class ScoreOptionsTests(Case):
         done = self.score()
         self.assertEqual(done.returncode, 2)
         self.assertIn("doc check list", done.stdout)
+
+    def test_each_checkout_names_a_folder_whose_full_path_cites_count_as_this_repo(self):
+        self.repo.write("docs/TODO.md", "- row\n  owner: someone\n")
+        self.repo.commit()
+        self.repo.write("docs/doc_check.json", json.dumps(rules_list(
+            {"id": "owner", "kind": "term", "pattern": "owner:", "why": "names an assignee"})))
+        def cite(folder):
+            return "`%s:2` names an assignee." % os.path.join(folder, "docs", "TODO.md")
+        temp = r"C:\Temp"
+        self.repo.write("verdict.txt", "FIX-NEEDED\n\nTHUMBS DOWN\n" + "".join(
+            "%d. %s\n" % (i, cite(folder)) for i, folder in enumerate(
+                [temp + r"\bb_push956", temp + r"\bb_wt_attacks", temp + r"\bb_wt_winlog", self.repo.root], 1))
+            + "\nNIT style: %s\n" % cite(temp + r"\bb_push956"))
+        done = self.score("--checkout", "bb_push956", "--checkout", "bb_wt_attacks")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        for line in ("blocker 1: caught by owner", "blocker 2: caught by owner", "blocker 3: missed",
+                     "blocker 4: caught by owner", "nit 1 style: caught by owner"):
+            self.assertIn(line, done.stdout)
+        self.assertIn("| blockers 4, caught 3 | nits 1, caught 1 |", done.stdout)
+        done = self.score()
+        for line in ("blocker 1: missed", "blocker 2: missed", "blocker 3: missed", "blocker 4: caught by owner",
+                     "nit 1 style: missed"):
+            self.assertIn(line, done.stdout)
+        done = self.score("--checkout", temp + r"\bb_push956")
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("a folder's name, not a path", done.stderr)
 
 
 class ScoreCliTests(Case):
