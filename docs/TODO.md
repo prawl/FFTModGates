@@ -132,6 +132,22 @@ gate lives in docs/RELEASE_SCOPE.md.
   handoff_lines.md only in the checked note's own folder; skills/handoff/SKILL.md step 2 says
   so since c1c3f4a; both blind reviews of that change named it.)
 
+- [MG-54] 2026-12-02: Battle Brain cannot run the doc check until it takes a rulebook that holds
+  it, so cut that rulebook and hook Battle Brain up in warn mode. Waits on Patrick's word to push
+  and tag here, and on Battle Brain's sessions for the hookup there. (Tech: tag v0.3.0 or the
+  owner's version, subtree pull in Battle Brain, its list from
+  ~/Dev/.claude/doc_check/FFTBattleBrain.json moved to docs/doc_check.json, Invoke-DocCheckGate
+  in its pipeline; block mode once its 34 hits on 1f4d4e24 are cleared or allowed.)
+- [MG-55] 2026-12-02: The MG-41 row still points at a contract test in this repo that moved to
+  the game facts repo with MG-50, so the row sends a reader to a file that is gone. Where the
+  keeper's open cards go is the owner's call, so the row waits on that. (Tech:
+  Tests/GameFactsContractTests.cs, now in prawl/FFTGameFacts; found by the doc check's path rule,
+  which this repo's own list leaves off.)
+- [MG-56] 2026-12-02: The doc check reading a sparse checkout sees only the folders on disk, so
+  a path into a folder the checkout left out is not read as a repo path at all and is missed.
+  Low stakes, since a gate runs in a full checkout. (Tech: Tree in tools/doc_tree.py keeps only
+  files on disk in working tree mode; skip-worktree entries could count as present.)
+
 ## Walled (blocked by engine / external)
 
 - Nothing yet.
