@@ -24,5 +24,6 @@ mark, evidence and readers, the contract test holds every row's shape here and i
 repo passes its own check, and the tag is cut. Tagged v0.3.0.
 
 On 2026-11-24 the list moved whole to its own repo, `prawl/FFTGameFacts`, and the rules that
-hold each fact's shape went with it. docs/GAME_FACTS.md here is a pointer now. What this release
-still has to ship is the owner's call.
+hold each fact's shape went with it. docs/GAME_FACTS.md here is a pointer now. The owner cut the
+release as it stood on 2026-12-02, with the doc check (MG-53) and its scoring fix (MG-57) as the
+last cards in.
