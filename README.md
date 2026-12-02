@@ -12,6 +12,7 @@ gate measures can get worse, and the copy itself cannot drift from what was publ
 | `Tests/` | The shared contract tests and the helpers they read the repo through, compiled into the mod's test project | Its `rules.json` and the baselines under `docs/health` |
 | `tools/health.py` | The code health report, the ratchet, the floor and the per-file rows | Nothing beyond `rules.json` |
 | `tools/manifest.py` | The fingerprint list, so the copy cannot drift | Nothing |
+| `tools/doc_check.py` | The doc check: the doc lines a repo's own list rejects, flagged before a review is asked for; the rule kinds sit in `doc_kinds.py` and the reader in `doc_tree.py`, with tests in `Tests/Python` | Its `docs/doc_check.json`, or none, and the check is skipped |
 | `tools/style_scan.py` | The one second read of the comment and style rules, run after each edit by the shared setup's hook and by hand before `dotnet test`; the rules sit beside it in `style_rules.py` | Nothing beyond `rules.json` |
 | `pipeline/gates.ps1` | The gate functions: manifest, format, unit tests, health, temp leftovers | Its own gates below the dot-source line |
 | `Directory.Build.targets` | Warnings as errors and code style in the build | One import line |
@@ -40,7 +41,7 @@ Everything below is one commit. No gameplay code moves.
    | Key | Read by | Meaning |
    | --- | --- | --- |
    | `prod` | all three | The production code folder |
-   | `tests` | health.py, tests | The test folder |
+   | `tests` | health.py, tests | The test folder; Python files under it count as test lines too |
    | `pythonProd` | all three | Optional. Folders whose Python counts as production code, `tools/lib` included; the day a folder is first listed is its line in the sand |
    | `ticketPrefix` | gate script, tests | The ledger id prefix |
    | `projects` | gate script | Every csproj `dotnet format` verifies |
@@ -50,6 +51,7 @@ Everything below is one commit. No gameplay code moves.
    | `tempPrefixes` | gate script | The temp folder names the repo's tests create |
    | `tempKeep` | gate script | Any fixed temp folder a test rebuilds every run |
    | `loggingDoc` | tests | Optional. The verb table, default `docs/LOGGING.md` |
+   | `docCheck` | gate script, doc check | Optional. The doc check's list, default `docs/doc_check.json`; a repo with no list skips the check |
    | `emDashScope` | tests | Optional. Folders and files where an em dash fails the style contract; left out, nothing is scanned, so data files with design notes stay out |
 
    ```json
@@ -126,6 +128,7 @@ Everything below is one commit. No gameplay code moves.
        Invoke-FormatGate -FailVerb DEPLOY
        Invoke-UnitTestGate -FailVerb DEPLOY
        Invoke-HealthGate -FailVerb DEPLOY
+       Invoke-DocCheckGate -FailVerb DEPLOY
        Invoke-TempLeftoverGate -FailVerb DEPLOY -GateTemp $gateTemp
    }
    finally { Exit-GateTemp -State $gateTemp }
@@ -181,6 +184,71 @@ file to its row on every build.
   and the ratchet judges a widened key at HEAD alone, so the override survives CI's base ref. A
   pile of such rows against one rule says the rule is wrong, not the code.
 
+## The doc check
+
+Before a review is asked for, `tools/doc_check.py` reads the repo's docs and lists every line the
+repo's own list says it does not want. It only reports and never edits. What it lists is what a
+reviewer would otherwise spend a round on: a sentence still describing a retired plan, a pointer
+to something gone, a page with no room left under its cap, or a line calling work unpublished
+when the tip already holds it.
+
+```
+python gates/tools/doc_check.py check                 # the working tree, with HEAD as the tip
+python gates/tools/doc_check.py check --rev 1f4d4e24  # one commit, read from git, no checkout
+```
+
+Each hit prints as `path:line: rule: why`. `Invoke-DocCheckGate` runs it in the pipeline. The
+list's `mode` says what a hit does: `block` fails the gate, and `warn` prints every hit and
+passes, for a repo still clearing its first hits. The exit is 1 on a blocking hit and 2 on a list
+that cannot be read; `--mode` overrides the list for one run. A repo with no list is skipped.
+
+The list is `docs/doc_check.json`, or the file rules.json names as `docCheck`:
+
+```json
+{
+  "mode": "warn",
+  "scope": ["docs/", "README.md"],
+  "suffixes": [".md", ".txt"],
+  "skip": ["docs/exam/"],
+  "rules": [
+    {"id": "owner-as-assignee", "kind": "term", "pattern": "^ +owner: ", "files": ["docs/TODO.md"],
+     "why": "names an assignee, but owner means the owner alone", "seen": ["merge review 2", "merge review 3"]},
+    {"id": "stale-location", "kind": "claim", "skip": ["docs/research/*_plan_????-??-??.txt"]},
+    {"id": "rules-page-room", "kind": "cap", "file": "docs/OWNER_RULES.md", "max": 9900, "headroom": 100}
+  ],
+  "allow": [{"rule": "stale-location", "file": "docs/DOC_MAP.md", "text": "fixes-before-menu",
+             "why": "names the branch the snapshot was taken on, a record of that day"}],
+  "candidates": [{"kind": "count-vs-list", "seen": ["merge review 3"], "note": "a count its own list disagrees with"}],
+  "judgment": []
+}
+```
+
+`scope` and `skip` take a folder ending in a slash, a glob or a file; `suffixes` defaults to `.md`.
+
+| Kind | Flags | Takes |
+| --- | --- | --- |
+| `term` | a line matching a pattern the repo has retired | `pattern`, `why` |
+| `path` | a repo path the tree lacks; a name followed by `*`, `<` or `{` is a pattern and left alone | |
+| `id` | a ledger id that neither docs/TODO.md nor docs/CHANGELOG.md holds | `prefix`, else rules.json's `ticketPrefix` |
+| `hash` | a hash of 7 to 10 or 40 characters, with a digit and a letter, that names no commit; 11 to 39 are fingerprints | |
+| `cite` | a `path:N` or `path:N-M` past the file's end, or a `path:N` on a blank line | |
+| `cap` | a page over `max` characters as a fresh Windows checkout counts them, or with less than `headroom` left | `file`, `max`, `headroom` |
+| `claim` | a sentence calling a commit, branch or file unpublished, off main or on a branch, when the tip holds it | |
+
+Every rule takes an `id` and a `kind`, and may take `why`, `files` (only these), `skip`, `seen`
+and `note`. A claim is read as a whole sentence across wrapped lines and judged as if the tip were
+main. A claim that names nothing of its own takes the commits of the entry it sits in, so "It
+stays on this branch" under a SHIPPED hash is judged by that hash. A branch counts as merged only
+when every ref of its name is in the tip's history.
+
+An `allow` entry quiets one kind of hit on one file's lines that hold its text, in the line or in
+the hit's message, and says why. An entry that quiets nothing is itself a hit, so the list cannot
+rot.
+
+The nit loop: when a review raises a nit the check could have caught, its kind goes under
+`candidates` with the review named in `seen`. A second sighting turns it into a rule. A nit only a
+reader can judge goes under `judgment` and stays with the reviewers.
+
 ## Every frozen number
 
 A refusal from a test that freezes a count names its baseline and what moves it, so the fix and
@@ -233,4 +301,5 @@ shared pre-commit rewrites `MANIFEST.sha256` on every commit here; without the s
 ledger is `docs/TODO.md` and `docs/CHANGELOG.md` with the MG id prefix.
 `python tools/style_scan.py` answers the comment and style rules in a second, on the whole repo
 or on the files named; the shared setup runs it after every edit, so a slip shows before the
-gate does.
+gate does. The doc check's tests are Python, `python -m unittest discover -s Tests/Python`, and
+`.\Check.ps1` runs them before the doc check reads this repo's own list.

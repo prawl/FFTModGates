@@ -1,0 +1,26 @@
+{
+  "note": "This repo's docs mostly name other repos' files and commits, a mod's layout in the README and Battle Brain or Living Weapons rows in the ledger, so the path and hash kinds would flag those. They stay off here; a mod's own list turns them on.",
+  "mode": "block",
+  "scope": [
+    "docs/",
+    "README.md",
+    "Selftest/LOGGING.md"
+  ],
+  "rules": [
+    {
+      "id": "stale-location",
+      "kind": "claim"
+    },
+    {
+      "id": "dead-id",
+      "kind": "id"
+    },
+    {
+      "id": "dead-cite",
+      "kind": "cite"
+    }
+  ],
+  "allow": [],
+  "candidates": [],
+  "judgment": []
+}
