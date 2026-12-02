@@ -40,10 +40,12 @@ class ParseTests(unittest.TestCase):
 
     def test_a_wrapped_nit_runs_on_until_a_blank_line_or_the_next_nit(self):
         text = ("SHIP\n\nTHUMBS DOWN\n1. a.md:1 is false.\nNIT comment-doc: CHANGELOG.md:744 and\n:757 are stale, "
-                "and so is\n:781.\nNIT style: one line.\n\nHOLD: later.\n")
+                "and so is\n:781.\nNIT spec-silence: false on\n55545220. CHANGELOG.md:744 too.\nNIT style: one line.\n"
+                "\nHOLD: later.\n")
         review = doc_score.parse(text)
         self.assertEqual(review.blockers, ["a.md:1 is false."])
         self.assertEqual(review.nits, [("comment-doc", "CHANGELOG.md:744 and :757 are stale, and so is :781."),
+                                       ("spec-silence", "false on 55545220. CHANGELOG.md:744 too."),
                                        ("style", "one line.")])
 
     def test_without_a_thumbs_line_the_blockers_section_is_read_and_none_means_none(self):

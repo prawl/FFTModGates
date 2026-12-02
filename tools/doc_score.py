@@ -23,7 +23,7 @@ from doc_tree import Tree
 
 VERDICT = re.compile(r"^(SHIP|FIX-NEEDED|STOPPED)\b")
 NIT = re.compile(r"^NIT ([\w-]+): (.*)$")
-ITEM = re.compile(r"^\s*\d+\.\s+(.*)$")
+ITEM = re.compile(r"^\s*\d{1,3}\.\s+(.*)$")
 NEW_PART = re.compile(r"^(?:NIT [\w-]+:|\*\*|#|thumbs (?:up|down)|not checked)", re.I)
 SIZE = re.compile(r"\b(?:caps?|characters?|size|room|headroom|bytes)\b", re.I)
 LINES = r"\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*"
