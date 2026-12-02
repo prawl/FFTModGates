@@ -8,6 +8,12 @@ with a date and no hash.
 
 ## 0.3 cycle
 
+- [MG-58] SHIPPED cb5dffa 2026-12-02: The table of which mod runs which rulebook now shows all
+  five mods on v0.3.0, so nobody reads an old version off it. Patrick asked for it as the top
+  to do item, and it went up on his word. (Tech: README.md "Who is on it"; Treasure Master
+  7b36d7c, Living Weapons dedf2f83, Offensive Chemist f488450, Color Customizer 64b53c98,
+  Battle Brain 36ca91fd, each a "Take rulebook v0.3.0" commit with the v0.3.0 gates tree; rows
+  in da4cb9c and cb5dffa; CI run 46994921276 green.)
 - [MG-57] SHIPPED 3e74990 2026-12-02: Scoring a review now credits a cite written as a full path
   into the reviewer's own temporary copy of the repo, once the score names that copy's folder, so
   Battle Brain's reviews are no longer scored as catching less than the check really caught. A
