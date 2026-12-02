@@ -190,7 +190,7 @@ def pick_previous(version, tags, is_ancestor):
 
 
 def read_tree(ref):
-    """Every production and test .cs file at ref, and the .py files under the Python folders, as {path: text}."""
+    """Every production and test .cs file at ref, the .py tests, and the .py under the Python folders, as {path: text}."""
     folders = [PROD.rstrip("/"), TESTS.rstrip("/")] + [f.rstrip("/") for f in PY_PROD]
     raw = subprocess.run(["git", "-C", REPO, "archive", ref] + folders, capture_output=True)
     if raw.returncode != 0:
@@ -198,7 +198,7 @@ def read_tree(ref):
     files = {}
     with tarfile.open(fileobj=io.BytesIO(raw.stdout), mode="r:") as tar:
         for member in tar.getmembers():
-            if member.isfile() and (member.name.endswith(".cs") or is_prod(member.name)):
+            if member.isfile() and (member.name.endswith(".cs") or is_prod(member.name) or member.name.startswith(TESTS) and member.name.endswith(".py")):
                 files[member.name] = tar.extractfile(member).read().decode("utf-8-sig", "replace")
     return files
 
@@ -651,9 +651,9 @@ RATCHET_ROWS = [
 
 
 def worktree_files():
-    """Every production and test .cs file, and every .py under the Python folders, keyed like read_tree."""
+    """Every production and test .cs file, every .py test, and every .py under the Python folders, keyed like read_tree."""
     files = {}
-    for top, suffix in [(PROD, ".cs"), (TESTS, ".cs")] + [(f, ".py") for f in PY_PROD]:
+    for top, suffix in [(PROD, ".cs"), (TESTS, ".cs"), (TESTS, ".py")] + [(f, ".py") for f in PY_PROD]:
         for folder, dirs, names in os.walk(os.path.join(REPO, top.rstrip("/"))):
             dirs[:] = [d for d in dirs if d not in ("bin", "obj", "__pycache__")]
             for name in names:
