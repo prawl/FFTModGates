@@ -22,15 +22,6 @@ gate lives in docs/RELEASE_SCOPE.md.
     [unit-record-ai-setting-bytes] marked CONTRADICTED.)
   - Verify: each row's addresses match a capstone read of the exe, the proofs sit in a cited file,
     and .\Check.ps1 is green.
-- **[MG-57] Score a review's cites through its temporary checkout** (opened 2026-12-02) [BUILDING]
-  - Done means: a review that cites full paths into the reviewer's own temporary checkout of the
-    repo gets credit for those catches once the score names that folder, so Battle Brain's
-    reviews are not scored as catching less than the check caught. A folder nobody named still
-    misses, and a score without the new option works as before. (Tech: repeatable --checkout
-    NAME on score in tools/doc_score.py; kept reviews cite Temp\bb_wt_attacks and
-    Temp\bb_push956 paths.)
-  - Verify: the scorer's tests cover a cite through a named checkout, one through an unnamed
-    checkout, and today's --repo behavior, and .\Check.ps1 is green.
 
 ## Backlog
 

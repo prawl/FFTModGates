@@ -8,6 +8,13 @@ with a date and no hash.
 
 ## 0.3 cycle
 
+- [MG-57] SHIPPED 3e74990 2026-12-02: Scoring a review now credits a cite written as a full path
+  into the reviewer's own temporary copy of the repo, once the score names that copy's folder, so
+  Battle Brain's reviews are no longer scored as catching less than the check really caught. A
+  folder nobody named still misses, the "when unsure, miss" side Duet approved over MG-53's
+  review 4, and a score that names none works as before. (Tech: repeatable --checkout NAME on
+  score in tools/doc_score.py; resolve takes every folder name that counts as the repo, case
+  ignored; a name no cite could spell exits 2; stages dce396f and 3e74990, one blind review.)
 - [MG-53] SHIPPED 27bf80a 2026-12-02: Before a review is asked for, a script now reads a repo's
   docs and lists each line the repo's own list says it does not want: a retired word, a pointer
   to something gone, a page near its size cap, or a sentence about where work lives that the tip
