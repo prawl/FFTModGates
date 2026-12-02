@@ -50,7 +50,7 @@ def numbered(lines, start):
 
 
 def nit_lines(lines):
-    """Each NIT's class and text, the text running on until a blank line, a list item or a new part."""
+    """Each NIT's class and text, the text running on until a blank line, a numbered item or a new part."""
     nits, running = [], False
     for line in lines:
         m = NIT.match(line.strip())
@@ -74,11 +74,11 @@ def parse(text):
 
 
 def cites(text):
-    """Each file a finding names, with the line range it cites or None, a bare :N taking the last file named."""
+    """Each file a finding names, less a leading ./, with the line range it cites or None, a bare :N taking the last file named."""
     found, last = [], None
     for m in CITE.finditer(text):
         if m.group("file"):
-            last = m.group("file").replace("\\", "/")
+            last = re.sub(r"^(?:\./)+", "", m.group("file").replace("\\", "/"))
         spec = m.group("lines") or m.group("more")
         if m.group("file") and not spec:
             found.append((last, None, None))

@@ -148,6 +148,14 @@ gate lives in docs/RELEASE_SCOPE.md.
   and one into a left-out subfolder reads as dead. Low stakes, since a gate runs in a full
   checkout. (Tech: Tree in tools/doc_tree.py keeps only
   files on disk in working tree mode; skip-worktree entries could count as present.)
+- [MG-57] 2026-12-02: Scoring a review misses a cite written as a full path into the reviewer's
+  own temporary checkout of the repo, so Battle Brain's reviews would be scored as catching less
+  than the check really caught. Give the scorer a way to name that checkout folder, and land it
+  before MG-54 scores any Battle Brain review. Accepted for now on Duet's ruling over MG-53's
+  review 4, as the approved "when unsure, miss" side. (Tech: resolve in tools/doc_score.py counts
+  a full path only through the --repo folder's own name; kept reviews cite Temp\bb_wt_attacks and
+  Temp\bb_push956 paths; a repeatable --checkout NAME on score would add folder names that count
+  as the repo.)
 
 ## Walled (blocked by engine / external)
 

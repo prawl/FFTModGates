@@ -117,6 +117,8 @@ class MatchTests(unittest.TestCase):
         self.assertEqual(caught("CHANGELOG.md:23 is stale"), ["stale-location"])
         self.assertEqual(caught("docs/CHANGELOG.md:23 is stale"), ["stale-location"])
         self.assertEqual(caught(r"C:\Dev\OldFFTBattleBrain\README.md:17 is stale"), [])
+        self.assertEqual(caught("./README.md:17 is stale"), ["dead-path"])
+        self.assertEqual(caught(r".\docs\CHANGELOG.md:23 is stale"), ["stale-location"])
         nested = paths + ["vendor/FFTBattleBrain/README.md"]
         self.assertEqual(doc_score.caught_by("FFTBattleBrain/README.md:17", hits, kinds, nested, "FFTBattleBrain"), [])
 
@@ -254,7 +256,8 @@ class ScoreCliTests(Case):
         inside = os.path.join(self.repo.root, "docs", "CHANGELOG.md")
         beside = os.path.join(os.path.dirname(self.repo.root), "Other", "docs", "CHANGELOG.md")
         self.repo.write("verdict.txt", "FIX-NEEDED\n\nTHUMBS DOWN\n1. `docs/CHANGELOG.md:2` is false.\n"
-                        "2. `%s:2` is false.\n3. `%s:2` is false.\n\nNIT process: late refs.\n" % (inside, beside))
+                        "2. `%s:2` is false.\n3. `%s:2` is false.\n\nNIT process: late refs.\n"
+                        "NIT comment-doc: `%s:2` is false.\n" % (inside, beside, inside))
         log = os.path.join(self.repo.root, "metrics.log")
         cmd = [sys.executable, os.path.join(TOOLS, "doc_check.py"), "score", "--repo", self.repo.root,
                "--rev", reviewed, "--verdict", os.path.join(self.repo.root, "verdict.txt"), "--stage", "s1",
@@ -265,10 +268,11 @@ class ScoreCliTests(Case):
         self.assertIn("blocker 2: caught by stale-location", done.stdout)
         self.assertIn("blocker 3: missed", done.stdout)
         self.assertIn("nit 1 process: missed", done.stdout)
+        self.assertIn("nit 2 comment-doc: caught by stale-location", done.stdout)
         with open(log, encoding="utf-8") as handle:
             written = handle.read()
         self.assertTrue(written.startswith("2026-12-02 03:36:18 | %s | s1 | round 1 | FIX-NEEDED | %s | blockers 3, caught 2"
-                                           % (os.path.basename(self.repo.root), reviewed[:8])))
+                                           " | nits 2, caught 1" % (os.path.basename(self.repo.root), reviewed[:8])))
         done = subprocess.run([sys.executable, os.path.join(TOOLS, "doc_check.py"), "summary", "--log", log],
                               capture_output=True, text=True)
         self.assertIn("s1: not passed after round 1", done.stdout)

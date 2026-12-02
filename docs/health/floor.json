@@ -1,5 +1,5 @@
 {
- "sha": "676dd44",
+ "sha": "767533b",
  "date": "2026-12-02",
  "dirty": true,
  "snapshot": {
@@ -7,7 +7,7 @@
   "prod_lines": 2747,
   "code_lines": 2292,
   "test_files": 22,
-  "test_lines": 3677,
+  "test_lines": 3681,
   "test_ratio": 1.34,
   "comment_share": 0.017,
   "empty_catches": 0,
