@@ -357,6 +357,8 @@ class ListTests(unittest.TestCase):
                   dict(scope, rules=[{"id": "w", "kind": "path", "files": "docs/a.md"}]),
                   dict(scope, rules=[{"id": "w", "kind": "term", "pattern": 3, "why": "x"}]),
                   dict(scope, rules=[{"id": "w", "kind": "path"}], allow=[{"rule": "w", "file": "f", "text": 1, "why": "y"}]),
+                  dict(scope, rules=[{"id": "w", "kind": "path"}], allow=[{"rule": ["w"], "file": "f", "text": "t", "why": "y"}]),
+                  dict(scope, rules=[{"id": "w", "kind": "path"}], allow=[{"rule": {"w": 1}, "file": "f", "text": "t", "why": "y"}]),
                   dict(scope, suffixes=".md"), dict(scope, allow={})]
         for data in faults:
             with self.assertRaises(doc_check.ListError, msg=json.dumps(data)) as caught:

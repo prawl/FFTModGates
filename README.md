@@ -223,7 +223,8 @@ The list is `docs/doc_check.json`, or the file rules.json names as `docCheck`:
 }
 ```
 
-`scope` and `skip` take a folder ending in a slash, a glob or a file; `suffixes` defaults to `.md`.
+`scope` is required, and a list without one is refused. `scope` and `skip` take a folder ending in
+a slash, a glob or a file; `suffixes` defaults to `.md`.
 
 | Kind | Flags | Takes |
 | --- | --- | --- |
@@ -255,9 +256,11 @@ reader can judge goes under `judgment` and stays with the reviewers.
 After each review round, `score` runs the check on the commit the review read, with today's list,
 and matches every blocker and nit in the verdict against the hits. A finding counts as caught when
 a hit sits inside a line range it cites, give or take one line, or when it names a capped page
-that has a hit and speaks of its size (cap, characters, size, room, bytes). A nit runs on over the
-lines it wraps onto until a blank line or the next nit. A finding that is part judgment and part
-checkable counts as caught.
+that has a hit and speaks of its size (cap, characters, size, room, headroom, bytes). A cite may
+name the file relative to the repo or by a full path that ends in that relative path. A nit runs
+on over the lines it wraps onto until a blank line, the next nit, a list item or a new part (a
+line starting `#`, `**`, THUMBS UP or DOWN, or "not checked"). A finding that is part judgment
+and part checkable counts as caught.
 
 ```
 python gates/tools/doc_check.py score --verdict review_r1.txt --rev a016470d --stage BB-merge-main-1202 \

@@ -88,8 +88,8 @@ def check_list(data, source):
         except re.error as exc:
             raise fault("rule %s has a pattern that does not compile, %s" % (name, exc))
     for entry in data.get("allow", []):
-        if (not isinstance(entry, dict) or set(entry) != ALLOW or entry["rule"] not in seen
-                or not all(isinstance(v, str) for v in entry.values())):
+        if (not isinstance(entry, dict) or set(entry) != ALLOW
+                or not all(isinstance(v, str) for v in entry.values()) or entry["rule"] not in seen):
             raise fault("an allow entry takes %s and names a rule of this list, not %r" % (sorted(ALLOW), entry))
     out = dict(data, source=source)
     out.setdefault("mode", "block")

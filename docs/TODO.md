@@ -137,7 +137,7 @@ gate lives in docs/RELEASE_SCOPE.md.
   and tag here, and on Battle Brain's sessions for the hookup there. (Tech: tag v0.3.0 or the
   owner's version, subtree pull in Battle Brain, its list from
   ~/Dev/.claude/doc_check/FFTBattleBrain.json moved to docs/doc_check.json, Invoke-DocCheckGate
-  in its pipeline; block mode once its 34 hits on 1f4d4e24 are cleared or allowed.)
+  in its pipeline; block mode once its 33 hits on 1f4d4e24 are cleared or allowed.)
 - [MG-55] 2026-12-02: The MG-41 row still points at a contract test in this repo that moved to
   the game facts repo with MG-50, so the row sends a reader to a file that is gone. Where the
   keeper's open cards go is the owner's call, so the row waits on that. (Tech:

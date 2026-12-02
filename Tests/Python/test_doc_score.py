@@ -91,6 +91,14 @@ class MatchTests(unittest.TestCase):
         self.assertEqual(doc_score.caught_by("RULES.md:9 names a tool it should not", hits, kinds, self.PATHS), [])
         self.assertEqual(doc_score.caught_by("TODO.md says owner", hits, kinds, self.PATHS), [])
 
+    def test_a_cite_written_as_a_full_path_resolves_to_the_tree_path_it_ends_with(self):
+        kinds = {"owner": "term"}
+        hits = [self.hit("docs/TODO.md", 4, "owner"), self.hit("other/TODO.md", 2, "owner")]
+        self.assertEqual(doc_score.caught_by(r"`C:\Dev\Repo\docs\TODO.md:4` says owner", hits, kinds, self.PATHS), ["owner"])
+        self.assertEqual(doc_score.caught_by("/home/me/Repo/other/TODO.md:2 says owner", hits, kinds, self.PATHS), ["owner"])
+        self.assertEqual(doc_score.caught_by(r"C:\Dev\Repo\docs\TODO.md:2 says owner", hits, kinds, self.PATHS), [])
+        self.assertEqual(doc_score.caught_by(r"C:\Dev\Repo\mydocs\TODO.md:4 says owner", hits, kinds, self.PATHS), [])
+
 
 class LogTests(unittest.TestCase):
     def test_a_round_becomes_one_log_line_with_every_count_named(self):

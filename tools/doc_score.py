@@ -92,7 +92,7 @@ def caught_by(text, hits, kinds, paths):
     """The rules whose hits fall on the lines a finding cites, or on a capped page whose size it speaks of."""
     rules = set()
     for name, first, last in cites(text):
-        files = {p for p in paths if p == name or p.endswith("/" + name)}
+        files = {p for p in paths if p == name or p.endswith("/" + name) or name.endswith("/" + p)}
         for hit in hits:
             if hit.path not in files:
                 continue
