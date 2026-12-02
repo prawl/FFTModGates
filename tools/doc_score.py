@@ -4,13 +4,14 @@
       [--list FILE] [--log FILE] [--when "YYYY-MM-DD HH:MM:SS"] [--name REPO]
       runs the check on the commit the review read, with today's list, and matches each blocker
       and NIT of the verdict against its hits. A finding counts as caught when a hit sits inside a
-      line range it cites, give or take one line, or when it names a capped page that has a hit.
-      Prints each finding and the round's log line, and appends the line to --log.
+      line range it cites, give or take one line, or when it names a capped page that has a hit
+      and speaks of the page's size. Prints each finding and the round's log line, and appends the line to --log.
   python gates/tools/doc_check.py summary --log FILE
       rounds to pass per stage, the blockers and nits caught, and nits by class per repo.
 
 The verdict is read in the verify phase's answer format: SHIP or FIX-NEEDED first, the numbered
-list after THUMBS DOWN (or under a Blockers heading), and one "NIT <class>: <text>" line a nit.
+list after THUMBS DOWN (or under a Blockers heading), and a "NIT <class>: <text>" line a nit, its
+text running on over the lines it wraps onto until a blank line or the next part.
 """
 import collections
 import datetime
@@ -23,6 +24,8 @@ from doc_tree import Tree
 VERDICT = re.compile(r"^(SHIP|FIX-NEEDED|STOPPED)\b")
 NIT = re.compile(r"^NIT ([\w-]+): (.*)$")
 ITEM = re.compile(r"^\s*\d+\.\s+(.*)$")
+NEW_PART = re.compile(r"^(?:NIT [\w-]+:|\*\*|#|thumbs (?:up|down)|not checked)", re.I)
+SIZE = re.compile(r"\b(?:caps?|characters?|size|room|headroom|bytes)\b", re.I)
 LINES = r"\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*"
 CITE = re.compile(r"(?P<file>(?:[\w.-]+[\\/])*[\w.-]+\.(?:md|txt|py|cs|ps1|json|yml))(?::(?P<lines>%s))?"
                   r"|(?<![\w:]):(?P<more>%s)" % (LINES, LINES))
@@ -31,18 +34,33 @@ Review = collections.namedtuple("Review", "verdict blockers nits")
 
 
 def numbered(lines, start):
-    """The numbered items after the first line start accepts, each joined with its indented lines."""
+    """The numbered items after the first line start accepts, each joined with the lines it wraps onto."""
     at = next((i for i, line in enumerate(lines) if start(line)), None)
     items = []
     for line in lines[at + 1:] if at is not None else []:
         item = ITEM.match(line)
         if item:
             items.append(item.group(1).strip())
-        elif items and line.startswith((" ", "\t")) and line.strip():
+        elif items and line.strip() and not NEW_PART.match(line.strip()):
             items[-1] += " " + line.strip()
         elif items or line.strip():
             break
     return items
+
+
+def nit_lines(lines):
+    """Each NIT's class and text, the text running on until a blank line, a list item or a new part."""
+    nits, running = [], False
+    for line in lines:
+        m = NIT.match(line.strip())
+        if m:
+            nits.append((m.group(1), m.group(2)))
+            running = True
+        elif running and line.strip() and not NEW_PART.match(line.strip()) and not ITEM.match(line):
+            nits[-1] = (nits[-1][0], nits[-1][1] + " " + line.strip())
+        else:
+            running = False
+    return nits
 
 
 def parse(text):
@@ -51,8 +69,7 @@ def parse(text):
     blockers = numbered(lines, lambda line: line.strip().upper().startswith("THUMBS DOWN"))
     if not blockers:
         blockers = numbered(lines, lambda line: line.lstrip().startswith(("**", "#")) and "blockers" in line.lower())
-    nits = [(m.group(1), m.group(2)) for line in lines for m in [NIT.match(line.strip())] if m]
-    return Review(verdict, blockers, nits)
+    return Review(verdict, blockers, nit_lines(lines))
 
 
 def cites(text):
@@ -72,14 +89,17 @@ def cites(text):
 
 
 def caught_by(text, hits, kinds, paths):
-    """The rules whose hits fall on the lines a finding cites, or on a capped page it names."""
+    """The rules whose hits fall on the lines a finding cites, or on a capped page whose size it speaks of."""
     rules = set()
     for name, first, last in cites(text):
         files = {p for p in paths if p == name or p.endswith("/" + name)}
         for hit in hits:
             if hit.path not in files:
                 continue
-            if kinds.get(hit.rule) == "cap" or (first is not None and first - 1 <= hit.line <= last + 1):
+            if kinds.get(hit.rule) == "cap":
+                if SIZE.search(text):
+                    rules.add(hit.rule)
+            elif first is not None and first - 1 <= hit.line <= last + 1:
                 rules.add(hit.rule)
     return sorted(rules)
 

@@ -311,6 +311,13 @@ class EdgeTests(Case):
         self.repo.commit()
         self.assertEqual(self.lines(rules_list({"id": "dead-path", "kind": "path"})), ["docs/a.md:2 dead-path"])
 
+    def test_a_name_pattern_is_left_alone_when_a_slash_comes_before_its_wildcard(self):
+        self.repo.write("tools/t.py", "a = 1\n")
+        self.repo.write("docs/a.md", "Pattern writing docs/measurements/<version>.json, tools/maps/*.json and"
+                        " tools\\old\\{name}.py.\n")
+        self.repo.commit()
+        self.assertEqual(self.hits(rules_list({"id": "dead-path", "kind": "path"})), [])
+
     def test_a_cap_on_a_page_that_is_gone_is_a_hit_and_the_why_rides_along(self):
         self.repo.commit()
         rule = {"id": "room", "kind": "cap", "file": "docs/RULES.md", "max": 10, "why": "A hook hands it over."}
@@ -338,6 +345,21 @@ class ListTests(unittest.TestCase):
                   {"rules": [rule], "allow": [{"rule": "w", "file": "f", "text": "t"}]}]
         for data in faults:
             with self.assertRaises(doc_check.ListError) as caught:
+                self.check(data)
+            self.assertIn("doc check list list.json", str(caught.exception))
+
+    def test_a_value_of_the_wrong_type_or_a_missing_scope_is_refused_not_crashed_on(self):
+        scope = {"scope": ["docs/"]}
+        faults = [{"rules": [{"id": "w", "kind": "path"}]}, dict(scope, scope=[]), {"scope": "docs/"},
+                  dict(scope, rules=["x"]), dict(scope, rules={"id": "w"}),
+                  dict(scope, rules=[{"id": "c", "kind": "cap", "file": "docs/R.md", "max": "9900"}]),
+                  dict(scope, rules=[{"id": "c", "kind": "cap", "file": "docs/R.md", "max": True}]),
+                  dict(scope, rules=[{"id": "w", "kind": "path", "files": "docs/a.md"}]),
+                  dict(scope, rules=[{"id": "w", "kind": "term", "pattern": 3, "why": "x"}]),
+                  dict(scope, rules=[{"id": "w", "kind": "path"}], allow=[{"rule": "w", "file": "f", "text": 1, "why": "y"}]),
+                  dict(scope, suffixes=".md"), dict(scope, allow={})]
+        for data in faults:
+            with self.assertRaises(doc_check.ListError, msg=json.dumps(data)) as caught:
                 self.check(data)
             self.assertIn("doc check list list.json", str(caught.exception))
 
@@ -374,10 +396,19 @@ class MoreClaimTests(Case):
                  "%s is unmerged.", "%s is local only.", "%s lives off main.", "%s sits on a side branch.",
                  "%s was never merged into main.", "%s stays on its branch."]
         true = ["%s is on this line since today.", "%s was published with the join.", "%s is merged into main.",
-                "%s is on main."]
+                "%s is on main.", "%s lives on main.", "%s stays on main.", "%s sits on main now."]
         self.repo.write("docs/a.md", "\n\n".join(s % sha for s in stale + true) + "\n")
         self.repo.commit()
         self.assertEqual([h.line for h in self.hits(rules_list(self.CLAIM))], list(range(1, 2 * len(stale), 2)))
+
+    def test_a_named_commit_or_branch_is_the_work_and_a_file_beside_it_does_not_count(self):
+        self.repo.write("tools/x.py", "x = 1\n")
+        self.repo.commit()
+        side = self.repo.branch("side-run", "docs/s.md", "s\n")
+        self.repo.write("docs/a.md", "Commit %s edits tools/x.py and is not on main.\n\n"
+                        "The plan for tools/x.py sits on branch side-run.\n\ntools/x.py is not on main.\n" % side[:8])
+        self.repo.commit()
+        self.assertEqual(self.lines(rules_list(self.CLAIM)), ["docs/a.md:5 stale-location"])
 
     def test_a_named_branch_no_ref_has_keeps_the_claim_to_its_own_sentence(self):
         sha = self.repo.commit()

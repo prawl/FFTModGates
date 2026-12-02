@@ -27,7 +27,7 @@ CLAIM = re.compile(
     r"|\bnot\s+(?:yet\s+)?(?:pushed|published|merged)\b"
     r"|\b(?:unpublished|unpushed|unmerged)\b"
     r"|\blocal(?:ly)?\s+only\b|\bonly\s+locally\b|\bmain\s+checkout\s+only\b"
-    r"|\b(?:stays?|kept|held|lives|sits)\s+(?:on|off)\s+(?:(?:this|its|the|a)\s+)?(?:side\s+)?(?:branch|main)\b"
+    r"|\b(?:stays?|kept|held|lives|sits)\s+on\s+(?:(?:this|its|the|a)\s+)?(?:side\s+)?branch\b"
     r"|\boff\s+main\b|\bon\s+(?:a\s+|the\s+)?(?:side\s+)?branch\b|\(branch\s", re.I)
 
 
@@ -50,13 +50,14 @@ class Context:
     def paths_in(self, line):
         """Each repo path the line names, slashes made forward, and where it ends; a name pattern is left out."""
         for m in self.path_re.finditer(line):
-            after = line[m.end():m.end() + 1]
+            after = line[m.end():m.end() + 2]
+            after = after[1:] if after[:1] in "/\\" else after[:1]
             if not after or after not in PATTERN_NEXT:
                 yield m.group(1).replace("\\", "/"), m.end()
 
 
 def is_hash(token):
-    """A short or full commit hash with a digit and a letter; twelve or more hex digits short of forty are fingerprints."""
+    """A short or full commit hash with a digit and a letter; eleven to thirty-nine hex digits are fingerprints."""
     return (7 <= len(token) <= 10 or len(token) == 40) and re.search(r"\d", token) and re.search(r"[a-f]", token)
 
 
@@ -134,11 +135,15 @@ def cap(rule, ctx):
 
 
 def held(ctx, text, commits_only=False):
-    """The subjects a sentence names that the tip already holds, or None when it names none."""
+    """The subjects a sentence names that the tip already holds, or None when it names none.
+
+    A commit or branch the sentence names is the work it speaks of, so a file counts only when the
+    sentence names neither.
+    """
     hashes = [t for t in HEX.findall(text) if is_hash(t)]
     known = ctx.tree.branches()
     names = [] if commits_only else [b for b in BRANCH.findall(text) if b in known or re.search(r"[-/_\d]", b)]
-    files = [] if commits_only else [p for p, _ in ctx.paths_in(text)]
+    files = [] if commits_only or hashes or names else [p for p, _ in ctx.paths_in(text)]
     if not (hashes or names or files):
         return None
     found = ctx.tree.commits(hashes)

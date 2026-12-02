@@ -14,7 +14,7 @@ gate measures can get worse, and the copy itself cannot drift from what was publ
 | `tools/manifest.py` | The fingerprint list, so the copy cannot drift | Nothing |
 | `tools/doc_check.py` | The doc check: the doc lines a repo's own list rejects, flagged before a review is asked for; the rule kinds sit in `doc_kinds.py` and the reader in `doc_tree.py`, with tests in `Tests/Python` | Its `docs/doc_check.json`, or none, and the check is skipped |
 | `tools/style_scan.py` | The one second read of the comment and style rules, run after each edit by the shared setup's hook and by hand before `dotnet test`; the rules sit beside it in `style_rules.py` | Nothing beyond `rules.json` |
-| `pipeline/gates.ps1` | The gate functions: manifest, format, unit tests, health, temp leftovers | Its own gates below the dot-source line |
+| `pipeline/gates.ps1` | The gate functions: manifest, format, unit tests, health, doc check, temp leftovers | Its own gates below the dot-source line |
 | `Directory.Build.targets` | Warnings as errors and code style in the build | One import line |
 | `.editorconfig` | The code style the build enforces | A byte-for-byte copy at its root |
 | `MANIFEST.sha256` | A fingerprint per file, checked on every build | Nothing |
@@ -228,7 +228,7 @@ The list is `docs/doc_check.json`, or the file rules.json names as `docCheck`:
 | Kind | Flags | Takes |
 | --- | --- | --- |
 | `term` | a line matching a pattern the repo has retired | `pattern`, `why` |
-| `path` | a repo path the tree lacks; a name followed by `*`, `<` or `{` is a pattern and left alone | |
+| `path` | a repo path the tree lacks; a name followed by `*`, `<` or `{`, at once or after one slash, is a pattern and left alone | |
 | `id` | a ledger id that neither docs/TODO.md nor docs/CHANGELOG.md holds | `prefix`, else rules.json's `ticketPrefix` |
 | `hash` | a hash of 7 to 10 or 40 characters, with a digit and a letter, that names no commit; 11 to 39 are fingerprints | `notAfter`, words like `dll` or `sha256` whose hex is no commit, read past a list such as `dlls a1b2c3d4 and e5f6a7b8` |
 | `cite` | a `path:N` or `path:N-M` past the file's end, or a `path:N` on a blank line | |
@@ -237,9 +237,10 @@ The list is `docs/doc_check.json`, or the file rules.json names as `docCheck`:
 
 Every rule takes an `id` and a `kind`, and may take `why`, `files` (only these), `skip`, `seen`
 and `note`. A claim is read as a whole sentence across wrapped lines and judged as if the tip were
-main. A claim that names nothing of its own takes the commits of the entry it sits in, so "It
-stays on this branch" under a SHIPPED hash is judged by that hash. A branch counts as merged only
-when every ref of its name is in the tip's history.
+main. A commit or branch the sentence names is the work it speaks of, so a file in it counts only
+when it names neither. A claim that names nothing of its own takes the commits of the entry it
+sits in, so "It stays on this branch" under a SHIPPED hash is judged by that hash. A branch counts
+as merged only when every ref of its name is in the tip's history.
 
 An `allow` entry quiets one kind of hit on one file's lines that hold its text, in the line or in
 the hit's message, and says why. An entry that quiets nothing is itself a hit, so the list cannot
@@ -254,7 +255,9 @@ reader can judge goes under `judgment` and stays with the reviewers.
 After each review round, `score` runs the check on the commit the review read, with today's list,
 and matches every blocker and nit in the verdict against the hits. A finding counts as caught when
 a hit sits inside a line range it cites, give or take one line, or when it names a capped page
-that has a hit. A finding that is part judgment and part checkable counts as caught.
+that has a hit and speaks of its size (cap, characters, size, room, bytes). A nit runs on over the
+lines it wraps onto until a blank line or the next nit. A finding that is part judgment and part
+checkable counts as caught.
 
 ```
 python gates/tools/doc_check.py score --verdict review_r1.txt --rev a016470d --stage BB-merge-main-1202 \

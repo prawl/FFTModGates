@@ -65,7 +65,10 @@ class Repo:
         return sha
 
     def close(self):
-        shutil.rmtree(self.root, onerror=_unlock)
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(self.root, onexc=_unlock)
+        else:
+            shutil.rmtree(self.root, onerror=_unlock)
 
 
 def rules_list(*rules, **extra):

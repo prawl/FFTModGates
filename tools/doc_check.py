@@ -30,22 +30,50 @@ EXTRA = {"term": {"pattern"}, "cap": {"file", "max", "headroom"}, "id": {"prefix
 NEEDS = {"term": {"pattern", "why"}, "cap": {"file", "max"}}
 ALLOW = {"rule", "file", "text", "why"}
 MODES = ("block", "warn")
+LISTS = {"scope", "suffixes", "skip", "files", "notAfter", "seen"}
+NUMBERS = {"max", "headroom"}
 
 
 class ListError(Exception):
     pass
 
 
+def shape_fault(key, value):
+    """What one list value should have been, or None when its type is right."""
+    if key in LISTS:
+        return None if isinstance(value, list) and all(isinstance(v, str) for v in value) else "a list of strings"
+    if key in NUMBERS:
+        return None if isinstance(value, int) and not isinstance(value, bool) else "a whole number"
+    return None if isinstance(value, str) else "a string"
+
+
 def check_list(data, source):
     """The list with every rule checked, or ListError naming the first fault."""
     def fault(text):
         return ListError("doc check list %s: %s" % (source, text))
+
+    def typed(where, key, value):
+        need = shape_fault(key, value)
+        if need:
+            raise fault("%s %s must be %s, not %r" % (where, key, need, value))
     if not isinstance(data, dict) or set(data) - TOP:
         raise fault("unknown top level keys %s" % sorted(set(data) - TOP if isinstance(data, dict) else ["(not an object)"]))
+    for key in ("rules", "allow", "candidates", "judgment"):
+        if not isinstance(data.get(key, []), list):
+            raise fault("%s must be a list, not %r" % (key, data[key]))
+    for key in ("scope", "suffixes", "skip", "note", "mode"):
+        if key in data:
+            typed("the list's", key, data[key])
+    if not data.get("scope"):
+        raise fault("scope must name at least one folder or file")
     if data.get("mode", "block") not in MODES:
         raise fault("mode must be block or warn, not %r" % data.get("mode"))
     seen = set()
     for rule in data.get("rules", []):
+        if not isinstance(rule, dict):
+            raise fault("each rule must be an object, not %r" % rule)
+        for key, value in rule.items():
+            typed("rule %s" % rule.get("id"), key, value)
         kind, name = rule.get("kind"), rule.get("id")
         if kind not in KINDS or not name:
             raise fault("rule %r needs an id and a kind from %s" % (name, sorted(KINDS)))
@@ -60,7 +88,8 @@ def check_list(data, source):
         except re.error as exc:
             raise fault("rule %s has a pattern that does not compile, %s" % (name, exc))
     for entry in data.get("allow", []):
-        if set(entry) != ALLOW or entry["rule"] not in seen:
+        if (not isinstance(entry, dict) or set(entry) != ALLOW or entry["rule"] not in seen
+                or not all(isinstance(v, str) for v in entry.values())):
             raise fault("an allow entry takes %s and names a rule of this list, not %r" % (sorted(ALLOW), entry))
     out = dict(data, source=source)
     out.setdefault("mode", "block")

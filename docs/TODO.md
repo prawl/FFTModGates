@@ -143,9 +143,10 @@ gate lives in docs/RELEASE_SCOPE.md.
   keeper's open cards go is the owner's call, so the row waits on that. (Tech:
   Tests/GameFactsContractTests.cs, now in prawl/FFTGameFacts; found by the doc check's path rule,
   which this repo's own list leaves off.)
-- [MG-56] 2026-12-02: The doc check reading a sparse checkout sees only the folders on disk, so
-  a path into a folder the checkout left out is not read as a repo path at all and is missed.
-  Low stakes, since a gate runs in a full checkout. (Tech: Tree in tools/doc_tree.py keeps only
+- [MG-56] 2026-12-02: The doc check reading a sparse checkout sees only the files on disk, so a
+  path into a top-level folder the checkout left out is not read as a repo path and is missed,
+  and one into a left-out subfolder reads as dead. Low stakes, since a gate runs in a full
+  checkout. (Tech: Tree in tools/doc_tree.py keeps only
   files on disk in working tree mode; skip-worktree entries could count as present.)
 
 ## Walled (blocked by engine / external)

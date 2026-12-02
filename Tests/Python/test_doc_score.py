@@ -38,6 +38,14 @@ class ParseTests(unittest.TestCase):
         self.assertTrue(review.blockers[0].startswith("`docs/CHANGELOG.md:2-3` says"))
         self.assertEqual([c for c, _ in review.nits], ["style", "hygiene", "comment-doc", "process"])
 
+    def test_a_wrapped_nit_runs_on_until_a_blank_line_or_the_next_nit(self):
+        text = ("SHIP\n\nTHUMBS DOWN\n1. a.md:1 is false.\nNIT comment-doc: CHANGELOG.md:744 and\n:757 are stale, "
+                "and so is\n:781.\nNIT style: one line.\n\nHOLD: later.\n")
+        review = doc_score.parse(text)
+        self.assertEqual(review.blockers, ["a.md:1 is false."])
+        self.assertEqual(review.nits, [("comment-doc", "CHANGELOG.md:744 and :757 are stale, and so is :781."),
+                                       ("style", "one line.")])
+
     def test_without_a_thumbs_line_the_blockers_section_is_read_and_none_means_none(self):
         text = "FIX-NEEDED\n\n**Blockers**\n1. `docs/A.md:4` is false,\n   still false here.\n\n**Gate:** green.\n"
         self.assertEqual(doc_score.parse(text).blockers, ["`docs/A.md:4` is false, still false here."])
@@ -77,7 +85,8 @@ class MatchTests(unittest.TestCase):
         kinds = {"owner": "term", "room": "cap"}
         hits = [self.hit("docs/TODO.md", 4, "owner"), self.hit("other/TODO.md", 2, "owner"), self.hit("docs/RULES.md", 1, "room")]
         self.assertEqual(doc_score.caught_by("TODO.md:2 and :4 say owner:", hits, kinds, self.PATHS), ["owner"])
-        self.assertEqual(doc_score.caught_by("RULES.md is 10 of 12", hits, kinds, self.PATHS), ["room"])
+        self.assertEqual(doc_score.caught_by("RULES.md is 10 characters of its 12", hits, kinds, self.PATHS), ["room"])
+        self.assertEqual(doc_score.caught_by("RULES.md:9 names a tool it should not", hits, kinds, self.PATHS), [])
         self.assertEqual(doc_score.caught_by("TODO.md says owner", hits, kinds, self.PATHS), [])
 
 
