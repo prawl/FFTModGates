@@ -316,10 +316,10 @@ upstream here, never into a mod's copy.
 
 | Mod | Rulebook | Since | Hookup commit |
 | --- | --- | --- | --- |
-| Treasure Master | v0.2.0 | 2026-11-03 | 2a41233 |
-| Living Weapons | v0.2.0 | 2026-11-03 | 3d265cba |
-| Offensive Chemist | v0.2.0 | 2026-11-03 | 9feffe2 |
-| Color Customizer | v0.2.0 | 2026-11-03 | 83f64593 |
+| Treasure Master | v0.3.0 | 2026-12-02 | 7b36d7c |
+| Living Weapons | v0.3.0 | 2026-12-02 | dedf2f83 |
+| Offensive Chemist | v0.3.0 | 2026-12-02 | f488450 |
+| Color Customizer | v0.3.0 | 2026-12-02 | 64b53c98 |
 | The private mod | not yet | | |
 
 The hookup commit is the one that took the version shown. Offensive Chemist runs the rulebook
