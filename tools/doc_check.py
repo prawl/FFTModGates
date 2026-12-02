@@ -8,6 +8,8 @@
       overrides it. Without --rev the working tree is read and HEAD is the tip; with it, every file
       comes from that commit and no checkout is needed. The list defaults to rules.json's docCheck
       key, else docs/doc_check.json.
+  python gates/tools/doc_check.py score ... and summary ...
+      score a review against the check and read the metrics log; doc_score.py says how.
 
 The rule kinds live in doc_kinds.py.
 """
@@ -18,6 +20,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import doc_score
 from doc_kinds import KINDS, Hit, Context
 from doc_tree import Tree, matches
 
@@ -147,9 +150,10 @@ def main(argv):
     one.add_argument("--list")
     one.add_argument("--rev")
     one.add_argument("--mode", choices=MODES)
+    doc_score.add_parsers(verbs, load, run)
     args = parser.parse_args(argv)
     try:
-        return check(args)
+        return check(args) if args.verb == "check" else args.go(args)
     except (ListError, ValueError) as exc:
         print(exc)
         return 2

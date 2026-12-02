@@ -249,6 +249,34 @@ The nit loop: when a review raises a nit the check could have caught, its kind g
 `candidates` with the review named in `seen`. A second sighting turns it into a rule. A nit only a
 reader can judge goes under `judgment` and stays with the reviewers.
 
+### Scoring a review
+
+After each review round, `score` runs the check on the commit the review read, with today's list,
+and matches every blocker and nit in the verdict against the hits. A finding counts as caught when
+a hit sits inside a line range it cites, give or take one line, or when it names a capped page
+that has a hit. A finding that is part judgment and part checkable counts as caught.
+
+```
+python gates/tools/doc_check.py score --verdict review_r1.txt --rev a016470d --stage BB-merge-main-1202 \
+    --round 1 --log ~/.claude/hooks/review-metrics.log
+python gates/tools/doc_check.py summary --log ~/.claude/hooks/review-metrics.log
+```
+
+Each round appends one line to the log, its cells split by ` | `:
+
+```
+2026-12-02 03:36:18 | FFTBattleBrain | BB-merge-main-1202 | round 1 | FIX-NEEDED | a016470d |
+blockers 2, caught 2 | nits 4, caught 0 | nit classes: comment-doc 1, hygiene 1, process 1,
+test-missing 1 | caught by: stale-location 2 | list C:/Users/.../FFTBattleBrain.json
+```
+
+That is the review's time, the repo, the stage, the round, the verdict, the commit it read, its
+blockers and how many the check would have caught, the same for its nits, the nits by class, the
+rules that caught them, and the list it was scored with. `summary` reads the log back: rounds to
+pass for each stage, blockers and nits caught, and nits by class and catches by rule for each repo.
+The lines of the reviews a list was seeded from score that list against its own source, so they
+mark the starting point, not a measure of it.
+
 ## Every frozen number
 
 A refusal from a test that freezes a count names its baseline and what moves it, so the fix and

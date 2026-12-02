@@ -1,5 +1,5 @@
 {
- "sha": "257bd68",
+ "sha": "01b9f9b",
  "date": "2026-12-02",
  "columns": [
   "comments",
@@ -15,8 +15,9 @@
   "ModLogger.cs": [9, 4, 52, 0, 0],
   "NullLogger.cs": [1, 1, 13, 0, 0],
   "ScopedLogger.cs": [5, 4, 27, 0, 0],
-  "tools/doc_check.py": [1, 1, 132, 0, 0],
+  "tools/doc_check.py": [1, 1, 136, 0, 0],
   "tools/doc_kinds.py": [0, 0, 129, 0, 0],
+  "tools/doc_score.py": [0, 0, 142, 0, 0],
   "tools/doc_tree.py": [0, 0, 122, 0, 0],
   "tools/health.py": [16, 2, 1113, 0, 1],
   "tools/manifest.py": [1, 1, 83, 0, 0],
