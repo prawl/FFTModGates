@@ -143,7 +143,10 @@ def list_path(repo, given):
 
 
 def shown(repo, path):
-    rel = os.path.relpath(os.path.abspath(path), os.path.abspath(repo))
+    try:
+        rel = os.path.relpath(os.path.abspath(path), os.path.abspath(repo))
+    except ValueError:
+        return path
     return path if rel.startswith("..") else rel.replace("\\", "/")
 
 

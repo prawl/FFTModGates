@@ -141,9 +141,9 @@ def configure(repo):
     """Point every folder name at the repo's rules.json. Keys left out keep the defaults above."""
     global REPO, PROD, TESTS, HEALTH_MD, HEALTH_DIR, MOD_CONFIG, DEV_DEFINE, SCRIPT, TICKET_PREFIX, PY_PROD
     REPO = os.path.abspath(repo)
-    SCRIPT = os.path.relpath(os.path.abspath(__file__), REPO).replace(os.sep, "/")
-    if SCRIPT.startswith(".."):
-        SCRIPT = os.path.abspath(__file__)
+    here, drive = os.path.abspath(__file__), os.path.splitdrive
+    rel = os.path.relpath(here, REPO) if drive(here)[0].lower() == drive(REPO)[0].lower() else ".."
+    SCRIPT = here if rel.startswith("..") else rel.replace(os.sep, "/")
     path = os.path.join(REPO, RULES_FILE)
     if not os.path.isfile(path):
         raise RuntimeError("%s has no %s" % (REPO, RULES_FILE))

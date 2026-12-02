@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import unittest
+from unittest import mock
 
 from git_fixture import TOOLS, Case, rules_list
 import health  # noqa: E402
@@ -59,6 +60,16 @@ class HealthTests(Case):
         for files in (health.worktree_files(), health.read_tree("HEAD")):
             self.assertEqual(sorted(files), ["Prod/A.cs", "Tests/T.cs", "Tests/test_a.py", "tools/a.py"])
             self.assertEqual(health.snapshot(files)["test_files"], 2)
+
+    @unittest.skipUnless(os.name == "nt", "only Windows paths carry a drive")
+    def test_the_tool_on_another_drive_than_the_repo_names_itself_by_its_full_path(self):
+        self.repo.write("rules.json", json.dumps(RULES))
+        elsewhere = ("Y:" if self.repo.root[:1].upper() == "Z" else "Z:") + r"\gates\tools\health.py"
+        with mock.patch.object(health, "__file__", elsewhere):
+            health.configure(self.repo.root)
+        self.assertEqual(health.SCRIPT, elsewhere)
+        health.configure(self.repo.root)
+        self.assertEqual(health.SCRIPT, os.path.abspath(health.__file__))
 
 
 if __name__ == "__main__":

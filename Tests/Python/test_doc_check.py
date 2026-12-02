@@ -373,6 +373,13 @@ class ListTests(unittest.TestCase):
         tree = type("T", (), {"paths": ["docs/a.md", "docs/b.txt", "docs/c.json"]})()
         self.assertEqual(doc_check.scope_files(tree, lst), ["docs/a.md"])
 
+    @unittest.skipUnless(os.name == "nt", "only Windows paths carry a drive")
+    def test_a_list_on_another_drive_than_the_repo_is_named_as_given(self):
+        repo = os.path.abspath(".")
+        other = ("Y:" if repo[:1].upper() == "Z" else "Z:") + r"\lists\doc_check.json"
+        self.assertEqual(doc_check.shown(repo, other), other)
+        self.assertEqual(doc_check.shown(repo, os.path.join(repo, "docs", "x.json")), "docs/x.json")
+
 
 class MoreClaimTests(Case):
     CLAIM = {"id": "stale-location", "kind": "claim"}
