@@ -320,7 +320,7 @@ upstream here, never into a mod's copy.
 | Living Weapons | v0.3.0 | 2026-12-02 | dedf2f83 |
 | Offensive Chemist | v0.3.0 | 2026-12-02 | f488450 |
 | Color Customizer | v0.3.0 | 2026-12-02 | 64b53c98 |
-| The private mod | not yet | | |
+| The private mod | v0.3.0 | 2026-12-02 | 36ca91fd |
 
 The hookup commit is the one that took the version shown. Offensive Chemist runs the rulebook
 without the health gate until its Python is opted in.

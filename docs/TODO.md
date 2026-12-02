@@ -10,13 +10,13 @@ gate lives in docs/RELEASE_SCOPE.md.
 
 ## Now (release: 0.3)
 
-- **[MG-58] Update the shared gates table to show who runs v0.3.0** (opened 2026-12-02) [BLOCKED(Battle Brain's own bump and Patrick's word to push)]
+- **[MG-58] Update the shared gates table to show who runs v0.3.0** (opened 2026-12-02) [BLOCKED(Patrick's word to push)]
   - Done means: the README's "Who is on it" table shows every mod on the rulebook it really
     runs, so nobody reads an old version off it. The four mods now on v0.3.0 are recorded in
-    da4cb9c. Battle Brain's row joins once its own bump lands, and the table goes up on
-    Patrick's word to push. (Tech: README.md "Who is on it"; Treasure Master
-    7b36d7c, Living Weapons dedf2f83, Offensive Chemist f488450, Color Customizer 64b53c98;
-    Battle Brain's row takes the hookup commit its sessions report.)
+    da4cb9c, and Battle Brain's row, the private mod, is recorded too now that its own bump
+    has landed. The table goes up on Patrick's word to push. (Tech: README.md "Who is on it";
+    Treasure Master 7b36d7c, Living Weapons dedf2f83, Offensive Chemist f488450, Color
+    Customizer 64b53c98, Battle Brain 36ca91fd.)
   - Verify: each row's version and commit match that repo's gates/VERSION and its "Take
     rulebook" commit, and .\Check.ps1 is green.
 - **[MG-49] Find where the game keeps a battle's win condition** (opened 2026-11-13) [AWAITING-LIVE]
