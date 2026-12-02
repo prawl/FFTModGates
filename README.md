@@ -230,7 +230,7 @@ The list is `docs/doc_check.json`, or the file rules.json names as `docCheck`:
 | `term` | a line matching a pattern the repo has retired | `pattern`, `why` |
 | `path` | a repo path the tree lacks; a name followed by `*`, `<` or `{` is a pattern and left alone | |
 | `id` | a ledger id that neither docs/TODO.md nor docs/CHANGELOG.md holds | `prefix`, else rules.json's `ticketPrefix` |
-| `hash` | a hash of 7 to 10 or 40 characters, with a digit and a letter, that names no commit; 11 to 39 are fingerprints | |
+| `hash` | a hash of 7 to 10 or 40 characters, with a digit and a letter, that names no commit; 11 to 39 are fingerprints | `notAfter`, words like `dll` or `sha256` whose hex is no commit, read past a list such as `dlls a1b2c3d4 and e5f6a7b8` |
 | `cite` | a `path:N` or `path:N-M` past the file's end, or a `path:N` on a blank line | |
 | `cap` | a page over `max` characters as a fresh Windows checkout counts them, or with less than `headroom` left | `file`, `max`, `headroom` |
 | `claim` | a sentence calling a commit, branch or file unpublished, off main or on a branch, when the tip holds it | |

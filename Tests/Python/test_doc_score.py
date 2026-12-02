@@ -52,6 +52,12 @@ class ParseTests(unittest.TestCase):
                                  ("TODO.md", 3478, 3478), ("TODO.md", 3524, 3524), ("RULES.md", None, None)])
         self.assertEqual(doc_score.cites("docs\\research\\plan.txt:5"), [("docs/research/plan.txt", 5, 5)])
 
+    def test_a_comma_list_after_one_colon_gives_every_range_but_a_comma_and_space_ends_it(self):
+        self.assertEqual(doc_score.cites("docs/FINDINGS.md:21,26-28 and :30,31"),
+                         [("docs/FINDINGS.md", 21, 21), ("docs/FINDINGS.md", 26, 28), ("docs/FINDINGS.md", 30, 30),
+                          ("docs/FINDINGS.md", 31, 31)])
+        self.assertEqual(doc_score.cites("TODO.md:3478, 12 rows"), [("TODO.md", 3478, 3478)])
+
 
 class MatchTests(unittest.TestCase):
     PATHS = ["docs/CHANGELOG.md", "docs/MAP.md", "docs/TODO.md", "docs/RULES.md", "docs/FINDINGS.md",

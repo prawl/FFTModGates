@@ -23,8 +23,9 @@ from doc_tree import Tree
 VERDICT = re.compile(r"^(SHIP|FIX-NEEDED|STOPPED)\b")
 NIT = re.compile(r"^NIT ([\w-]+): (.*)$")
 ITEM = re.compile(r"^\s*\d+\.\s+(.*)$")
-CITE = re.compile(r"(?P<file>(?:[\w.-]+[\\/])*[\w.-]+\.(?:md|txt|py|cs|ps1|json|yml))(?::(?P<a>\d+)(?:-(?P<b>\d+))?)?"
-                  r"|(?<![\w:]):(?P<ca>\d+)(?:-(?P<cb>\d+))?")
+LINES = r"\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*"
+CITE = re.compile(r"(?P<file>(?:[\w.-]+[\\/])*[\w.-]+\.(?:md|txt|py|cs|ps1|json|yml))(?::(?P<lines>%s))?"
+                  r"|(?<![\w:]):(?P<more>%s)" % (LINES, LINES))
 STAMP = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$")
 Review = collections.namedtuple("Review", "verdict blockers nits")
 
@@ -60,10 +61,13 @@ def cites(text):
     for m in CITE.finditer(text):
         if m.group("file"):
             last = m.group("file").replace("\\", "/")
-            a = m.group("a")
-            found.append((last, int(a), int(m.group("b") or a)) if a else (last, None, None))
-        elif last:
-            found.append((last, int(m.group("ca")), int(m.group("cb") or m.group("ca"))))
+        spec = m.group("lines") or m.group("more")
+        if m.group("file") and not spec:
+            found.append((last, None, None))
+        elif last and spec:
+            for part in spec.split(","):
+                a, _, b = part.partition("-")
+                found.append((last, int(a), int(b or a)))
     return found
 
 

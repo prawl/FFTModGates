@@ -26,7 +26,7 @@ from doc_tree import Tree, matches
 
 TOP = {"mode", "scope", "suffixes", "skip", "rules", "allow", "candidates", "judgment", "note"}
 COMMON = {"id", "kind", "why", "files", "skip", "seen", "note"}
-EXTRA = {"term": {"pattern"}, "cap": {"file", "max", "headroom"}, "id": {"prefix"}}
+EXTRA = {"term": {"pattern"}, "cap": {"file", "max", "headroom"}, "id": {"prefix"}, "hash": {"notAfter"}}
 NEEDS = {"term": {"pattern", "why"}, "cap": {"file", "max"}}
 ALLOW = {"rule", "file", "text", "why"}
 MODES = ("block", "warn")

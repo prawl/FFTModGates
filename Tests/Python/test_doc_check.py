@@ -289,6 +289,15 @@ class EdgeTests(Case):
         self.repo.commit()
         self.assertEqual(self.lines(rules_list({"id": "dead-hash", "kind": "hash"})), ["docs/a.md:2 dead-hash"])
 
+    def test_hex_after_a_word_the_rule_names_as_not_a_commit_is_left_alone_even_in_a_chain(self):
+        self.repo.write("docs/a.md", "Build dll 75cfc7a9 and Session 5c344840.\nOn dlls 9ca14e8e and 485112ea, 2 reads.\n"
+                        "Exe sha256 937233f7... read.\nLogged in 0badc0de1.\n")
+        self.repo.commit()
+        rule = {"id": "dead-hash", "kind": "hash"}
+        self.assertEqual(len(self.hits(rules_list(rule))), 6)
+        rule["notAfter"] = ["dll", "dlls", "Session", "sha256"]
+        self.assertEqual(self.lines(rules_list(rule)), ["docs/a.md:4 dead-hash"])
+
     def test_a_cite_inside_the_file_passes_and_a_cite_into_a_missing_or_binary_file_is_left_alone(self):
         self.repo.write("tools/t.py", "a = 1\nb = 2\n")
         self.repo.write("tools/blob.bin", "x\0y\n")

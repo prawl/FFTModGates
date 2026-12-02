@@ -16,6 +16,7 @@ from doc_tree import blocks, matches
 Hit = collections.namedtuple("Hit", "path line rule why")
 
 HEX = re.compile(r"(?<![\w./\\-])([0-9a-f]{7,40})(?![\w-])")
+LISTED = re.compile(r"(?:\b[0-9a-f]{7,40}\b[\s,]*(?:and\s+|or\s+)?)+$")
 CITE_TAIL = re.compile(r":(\d+)(?:-(\d+))?")
 BRANCH = re.compile(r"\bbranch(?:es)?\s+[`'\"]?(\w[\w./-]*\w)", re.I)
 LEDGERS = ("docs/TODO.md", "docs/CHANGELOG.md")
@@ -86,8 +87,17 @@ def ledger_id(rule, ctx):
                 yield Hit(doc, number, rule["id"], "%s-%s is in neither %s" % (prefix, n, " nor ".join(LEDGERS)))
 
 
+def word_before(line, start):
+    """The word before a hex token, read past any hex tokens listed with it, lower cased."""
+    head = LISTED.sub("", line[:start])
+    m = re.search(r"([A-Za-z0-9]+)\W*$", head)
+    return m.group(1).lower() if m else ""
+
+
 def commit_hash(rule, ctx):
-    seen = [(doc, number, t) for doc, number, line in ctx.lines(rule) for t in HEX.findall(line) if is_hash(t)]
+    skip = {w.lower() for w in rule.get("notAfter", [])}
+    seen = [(doc, number, m.group(1)) for doc, number, line in ctx.lines(rule) for m in HEX.finditer(line)
+            if is_hash(m.group(1)) and word_before(line, m.start()) not in skip]
     found = ctx.tree.commits(t for _, _, t in seen)
     for doc, number, token in seen:
         if token not in found:
