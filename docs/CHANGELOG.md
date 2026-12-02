@@ -8,6 +8,14 @@ with a date and no hash.
 
 ## 0.3 cycle
 
+- [MG-53] SHIPPED 27bf80a 2026-12-02: Before a review is asked for, a script now reads a repo's
+  docs and lists each line the repo's own list says it does not want: a retired word, a pointer
+  to something gone, a page near its size cap, or a sentence about where work lives that the tip
+  has since made untrue. It never edits a file. It blocks here and only warns in Battle Brain, whose
+  list is seeded from its three merge reviews, and each review round is scored on what the
+  script would have caught. Shipped on Duet's ruling over review 4's checkout finding, which
+  MG-57 holds. (Tech: tools/doc_check.py, doc_kinds.py, doc_tree.py, doc_score.py;
+  Invoke-DocCheckGate in pipeline/gates.ps1; stages 56fcca6 to 27bf80a, four blind reviews.)
 - [MG-50] SHIPPED ecb373b 2026-11-24: The game facts now live in one place, their own repo, and
   the copy here is a short pointer to it, so nobody adds a fact to the wrong list. The test that
   held the list's shape left with it, since the same rules now run in the new repo. Patrick asked

@@ -22,16 +22,6 @@ gate lives in docs/RELEASE_SCOPE.md.
     [unit-record-ai-setting-bytes] marked CONTRADICTED.)
   - Verify: each row's addresses match a capstone read of the exe, the proofs sit in a cited file,
     and .\Check.ps1 is green.
-- **[MG-53] Flag stale doc lines before a review is asked for** (opened 2026-12-02) [BUILDING]
-  - Done means: a script reads a repo's docs before a review and lists each line the repo's own
-    list says it does not want: a retired word, a pointer to something gone, a page near its size
-    cap, or a sentence calling work unpublished that the tip already holds. It never edits a file.
-    Battle Brain's list is seeded from its three merge reviews of 2026-12-02, and later reviews
-    are scored on what the script would have caught. (Tech: tools/doc_check.py, doc_kinds.py,
-    doc_tree.py; Tests/Python; a gate in pipeline/gates.ps1 that blocks here and only warns in
-    Battle Brain until its first hits are cleared or allowed.)
-  - Verify: the tests pass inside .\Check.ps1, the run on Battle Brain's main lists its hits, the
-    gate warns there and blocks here, and a blind review says yes.
 
 ## Backlog
 
