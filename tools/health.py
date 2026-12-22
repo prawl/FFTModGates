@@ -17,54 +17,34 @@ What it measures:
     Renames are followed, so a file moved into a folder keeps its history.
 
 How it runs, so nobody has to remember it:
-  * The repo's Publish.ps1 calls `report --write` after a package passes verification, which writes
-    the record for the version being packaged. In GitHub Actions it runs on tag pushes only and also
-    writes the run's step summary.
-  * The shared gate functions (gates/pipeline/gates.ps1) call `status` on every build. It stays
-    quiet while a version is in development and prints a warning box when a tagged release has no
-    record, or when a record is written but not committed.
+  * The repo's Publish.ps1 calls `report --write` after a package passes verification. In GitHub
+    Actions that is on tag pushes only, and it also writes the run's step summary.
+  * The shared gate functions (gates/pipeline/gates.ps1) call `status` on every build. It prints a
+    warning box when a tagged release has no record, or one that is written but not committed.
   * The same gate calls `ratchet` on every build: the working tree's snapshot against the best
-    committed record. Silent catches, long methods, long files and the count of repeated lines may
-    not rise, and the test ratio may not fall; a build that makes one of them worse is refused, the
-    same as a red test. A row the newest record does not hold yet is not judged until a release
-    writes it. The bar is read from the last commit, never from the working copy, and `--base`
-    adds a second ref (the main branch, or the commit a push started from) so an edit to the
-    memory cannot lower it.
-    A repo with no committed memory is refused until its first floor is committed.
+    committed record, and a build that makes a measure worse is refused, the same as a red test. A
+    measure no record holds yet is not judged until a release writes it. The bar is read from the
+    last commit, never from the working copy, and `--base` adds a second ref (the main branch, or
+    the commit a push started from) so an edit to the memory cannot lower it. A repo with no
+    committed memory is refused until its first floor is committed.
+  * Files that rules.json names under testRatioExempt leave the test ratio, and `ratchet` prints
+    both ratios on every build. ratio_exempt.py beside this one says what holds that list.
   * `floor` snapshots the working tree between releases, so an improvement holds from the day it
-    lands. A floor only moves the good way. The first floor is the day the repo took the rules,
-    kept in floor.json as `since`; release records from before that day feed the trend and never
-    set a bar, so a repo with a long history starts from today's tree, not its best month.
-  * The ratchet also holds every production file to its own row in docs/health/files.json, which
-    `floor --write` writes: comment lines, longest comment block, code lines, silent catches and
-    long methods. Comments and the block are frozen at the row. Code lines may grow up to 200,
-    catches and long methods not at all, and a file already over one of those lines carries the
-    debt as its row, which only shrinks. A file with no row is new (a rename counts as new) and
-    meets the full rule. The parts of a partial type are summed under one row, so a split with no
-    real seam cannot pass. A row the tree has moved below must be committed before a build passes.
-  * A refusal ends with the Backlog row to paste, under the next free ledger id, naming the rule it
-    wanted to bend and why. `floor --write --allow-worse --card <id>` is the owner's override and
-    needs that row in docs/TODO.md. The records store which key was widened under which card, and
-    the ratchet judges a widened key at HEAD alone, so the override survives the base ref.
-
-  * A repo that lists Python folders in rules.json (pythonProd, tools/lib included) has every .py
-    under them measured like a production .cs file, with a silent catch being an except whose body
-    is only pass and a long method a def over 60 code lines. Such a row is keyed by its repo
-    relative path. The day a folder is first listed is its line in the sand, so a file already over
-    a line that day is debt and not a refusal.
+    lands. The first floor is the day the repo took the rules, kept in floor.json as `since`, and
+    release records from before that day feed the trend and never set a bar.
+  * The ratchet and the floor also hold every production file to its own row in files.json. "The
+    per-file rule" in the rulebook's README has the whole of it, the owner's override included.
 
 Where things are comes from rules.json at the repo root (prod, tests, pythonProd, modConfig,
-devDefine, healthDir, healthMd, ticketPrefix). The repo root is the first folder above this script
-that holds a .git entry, or the one named with --repo.
+testRatioExempt, devDefine, healthDir, healthMd, ticketPrefix). The repo root is the first folder
+above this script that holds a .git entry, or the one named with --repo.
 
 Usage:
-  python gates/tools/health.py report --version 2.4.0 --write     # write the record and rebuild HEALTH.md
-  python gates/tools/health.py report --version 2.4.0             # print the section, write nothing
+  python gates/tools/health.py report --version 2.4.0 [--write]   # print the section, or write the record and HEALTH.md
   python gates/tools/health.py report --version 2.3.4 --ref v2.3.4 --write   # backfill an old release
   python gates/tools/health.py status [--committed] [--strict]    # the reminder; --strict exits 1
   python gates/tools/health.py ratchet                            # exit 1 when the working tree is worse than the best record
-  python gates/tools/health.py floor --write                      # record today's numbers as the floor and the file rows
-  python gates/tools/health.py floor --write --allow-worse --card MG-15   # the owner widens a rule, citing its row
+  python gates/tools/health.py floor --write [--allow-worse --card MG-15]   # record today's numbers; the owner widens a rule by its row
   python gates/tools/health.py --selftest
 """
 import argparse
@@ -78,6 +58,8 @@ import subprocess
 import time
 import sys
 import tarfile
+
+import ratio_exempt
 
 RULES_FILE = "rules.json"
 # The selftest's folder names. A real run replaces every one of these from rules.json in configure().
@@ -96,6 +78,7 @@ LONG_FILE = 200
 DUP_WINDOW = 8
 TICKET_PREFIX = "XX"
 PY_PROD = []
+EXEMPT = ratio_exempt.Exempt({})
 PY_DEF = re.compile(r"^(\s*)(?:async\s+)?def\s+(\w+)")
 SILENT_EXCEPT = re.compile(r"^[ \t]*except\b[^\n]*:[ \t]*(?:#[^\n]*)?\n(?:[ \t]*#[^\n]*\n)*[ \t]*pass\b", re.M)
 CATCH_PY = re.compile(r"\bexcept\b")
@@ -139,7 +122,7 @@ def find_repo(start):
 
 def configure(repo):
     """Point every folder name at the repo's rules.json. Keys left out keep the defaults above."""
-    global REPO, PROD, TESTS, HEALTH_MD, HEALTH_DIR, MOD_CONFIG, DEV_DEFINE, SCRIPT, TICKET_PREFIX, PY_PROD
+    global REPO, PROD, TESTS, HEALTH_MD, HEALTH_DIR, MOD_CONFIG, DEV_DEFINE, SCRIPT, TICKET_PREFIX, PY_PROD, EXEMPT
     REPO = os.path.abspath(repo)
     here, drive = os.path.abspath(__file__), os.path.splitdrive
     rel = os.path.relpath(here, REPO) if drive(here)[0].lower() == drive(REPO)[0].lower() else ".."
@@ -160,6 +143,7 @@ def configure(repo):
     DEV_DEFINE = rules.get("devDefine")
     TICKET_PREFIX = rules.get("ticketPrefix", TICKET_PREFIX)
     PY_PROD = [f.rstrip("/") + "/" for f in rules.get("pythonProd", [])]
+    EXEMPT = ratio_exempt.Exempt(rules)
 
 
 def git(*args, check=True):
@@ -335,7 +319,7 @@ def snapshot(files):
         "code_lines": sum(len(code_lines(t, py(p))) for p, t in prod.items()),
         "test_files": len(tests),
         "test_lines": test_lines,
-        "test_ratio": round(test_lines / prod_lines, 2) if prod_lines else 0,
+        **EXEMPT.measure(tests, prod),
         "comment_share": round(comments / prod_lines, 3) if prod_lines else 0,
         "empty_catches": sum(len((SILENT_EXCEPT if py(p) else EMPTY_CATCH).findall(t)) for p, t in prod.items()),
         "catches": sum(len((CATCH_PY if py(p) else CATCH).findall(t)) for p, t in prod.items()),
@@ -510,7 +494,7 @@ def render_section(rec, prev, cmp=None):
     top = rec["hotspots"][0]["file"] if rec["hotspots"] else None
     out.append(lead + "." + (" Top hotspot: %s." % top if top else ""))
     out += ["", "| Measure | This release | Change since last |", "| --- | --- | --- |"]
-    for label, key, fmt, dfmt, better_low in SNAPSHOT_ROWS:
+    for label, key, fmt, dfmt, better_low in SNAPSHOT_ROWS + ratio_exempt.page_rows(s):
         # A record older than the measure shows a dash instead of failing the whole page.
         if key not in s:
             out.append("| %s | - |  |" % label)
@@ -541,8 +525,8 @@ def render_md(records):
     for r in records:
         s = r["snapshot"]
         top = r["hotspots"][0]["file"] if r["hotspots"] else "-"
-        out.append("| v%s | %s | %s | %.2f | %s | %d | %d | %s | %s | %s | %s |" % (
-            r["version"], r["date"], num(s["code_lines"]), s["test_ratio"], pct(s["comment_share"]),
+        out.append("| v%s | %s | %s | %s | %s | %d | %d | %s | %s | %s | %s |" % (
+            r["version"], r["date"], num(s["code_lines"]), ratio_exempt.trend_cell(s), pct(s["comment_share"]),
             s["empty_catches"], s["long_methods"], s.get("long_files", "-"), pct(s["duplication"], 1),
             "%s of %d" % (pct(r["cycle"]["fix_share"]), r["cycle"]["prod_commits"]), top))
     out.append("")
@@ -967,6 +951,19 @@ def ratchet_memory(base_ref):
     return records, floors, notes
 
 
+def exempt_refused(now, files, ref="HEAD"):
+    """Prints what the test ratio leaves out, on every build, and refuses a list that cannot stand."""
+    if not EXEMPT.on:
+        return False
+    for line in EXEMPT.lines(now, read_at(ref, RULES_FILE), ref):
+        print("  -> " + line)
+    ledger = ledger_text(TODO_FILE) + ledger_text(CHANGELOG_FILE)
+    faults = EXEMPT.faults(now, files, lambda card: has_card(ledger, card))
+    if faults:
+        print(banner([ratio_exempt.REFUSED] + faults, warn=True))
+    return bool(faults)
+
+
 def cmd_ratchet(args):
     records, floors, notes = ratchet_memory(args.base)
     for note in notes:
@@ -977,7 +974,10 @@ def cmd_ratchet(args):
         return 1
     base, origin = best_base(records, floors)
     files = worktree_files()
-    problems = ratchet_problems(base, snapshot(files), origin)
+    now = snapshot(files)
+    if exempt_refused(now, files, args.base or "HEAD"):
+        return 1
+    problems = ratchet_problems(base, now, origin)
     against = ", ".join(sorted(set(origin.values())))
     if problems:
         print(banner(["CODE HEALTH RATCHET: worse than the best committed value"] + problems
@@ -1052,6 +1052,8 @@ def cmd_floor(args):
     dirty = subprocess.run(["git", "status", "--porcelain"], cwd=REPO, capture_output=True, text=True).stdout.strip() != ""
     files = worktree_files()
     rec = {"sha": sha, "date": time.strftime("%Y-%m-%d"), "dirty": dirty, "snapshot": snapshot(files)}
+    if exempt_refused(rec["snapshot"], files):
+        return 1
     rec["since"] = adoption_date([load_floor("HEAD")]) or rec["date"]
     per_file, members = file_rows({p: t for p, t in files.items() if is_prod(p)})
     rows = floor_rows(rec)

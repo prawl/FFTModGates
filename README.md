@@ -10,7 +10,7 @@ gate measures can get worse, and the copy itself cannot drift from what was publ
 | --- | --- | --- |
 | `Logging/` | The logger every mod writes through (ILogger, ModLogger, FileConsoleLogger, NullLogger, ScopedLogger), compiled into the mod's own DLL as linked source | Its `LogVerb.cs` in the `ModGates.Logging` namespace |
 | `Tests/` | The shared contract tests and the helpers they read the repo through, compiled into the mod's test project | Its `rules.json` and the baselines under `docs/health` |
-| `tools/health.py` | The code health report, the ratchet, the floor and the per-file rows | Nothing beyond `rules.json` |
+| `tools/health.py` | The code health report, the ratchet, the floor and the per-file rows; the files left out of the test ratio are read in `ratio_exempt.py`, with tests in `Tests/Python` | Nothing beyond `rules.json` |
 | `tools/manifest.py` | The fingerprint list, so the copy cannot drift | Nothing |
 | `tools/doc_check.py` | The doc check: the doc lines a repo's own list rejects, flagged before a review is asked for; the rule kinds sit in `doc_kinds.py` and the reader in `doc_tree.py`, with tests in `Tests/Python` | Its `docs/doc_check.json`, or none, and the check is skipped |
 | `tools/style_scan.py` | The one second read of the comment and style rules, run after each edit by the shared setup's hook and by hand before `dotnet test`; the rules sit beside it in `style_rules.py` | Nothing beyond `rules.json` |
@@ -43,6 +43,7 @@ Everything below is one commit. No gameplay code moves.
    | `prod` | all three | The production code folder |
    | `tests` | health.py, tests | The test folder; Python files under it count as test lines too |
    | `pythonProd` | all three | Optional. Folders whose Python counts as production code, `tools/lib` included; the day a folder is first listed is its line in the sand |
+   | `testRatioExempt` | health.py | Optional. Files the owner left out of the test line ratio, each with its ledger row, and the lowest ratio the repo may reach with them counted in. See "Files left out of the test ratio" |
    | `ticketPrefix` | gate script, tests | The ledger id prefix |
    | `projects` | gate script | Every csproj `dotnet format` verifies |
    | `testProjects` | gate script | Every csproj `dotnet test` runs |
@@ -184,6 +185,44 @@ file to its row on every build.
   and the ratchet judges a widened key at HEAD alone, so the override survives CI's base ref. A
   pile of such rows against one rule says the rule is wrong, not the code.
 
+## Files left out of the test ratio
+
+The floor on test lines per production line is one number for the whole repo, so letting one new
+part in with few tests would lower it for all other code too. A repo can instead name that part's
+files, one by one, in its `rules.json`:
+
+```json
+"testRatioExempt": {
+  "lowest": 1.7,
+  "files": {
+    "LivingWeapon/New/Part.cs": "LW-12",
+    "LivingWeapon.Tests/PartTests.cs": "LW-12"
+  }
+}
+```
+
+**Only the owner adds a file to this list or lowers `lowest`.** Anybody else asks for it with a
+Backlog row, the same as for a wider floor, and the row says why and quotes the owner's yes. A file
+that goes away comes off the list in the commit that removes it.
+
+- A listed file leaves the test ratio, and nothing else. Its own row, long methods, silent catches,
+  repeated lines and every other measure still count it.
+- List the part's test files beside its production files, Python ones too. Left off, they would
+  prop up the ratio of the rest.
+- The ratio with every file counted in is measured as well, and a build that takes it under
+  `lowest` is refused.
+- Refused too: a name that is not a counted production or test file, so no folder, no pattern and
+  no file that has moved; a row that is in neither `docs/TODO.md` nor `docs/CHANGELOG.md`; and a
+  list with no `lowest`. `--allow-worse` does not get past any of these.
+- Every build prints how many files are left out and both ratios, green or red. It also names each
+  file added since the ref it judges against, the main branch on a local build, with its row, and
+  says so when `lowest` has moved. The floor and the release records keep both ratios, and
+  `docs/HEALTH.md` shows both.
+- After adding files, run `python gates/tools/health.py floor --write` and commit
+  `docs/health/floor.json` with `rules.json`, which the shared pre-commit does for you.
+
+A repo without the setting sees no change.
+
 ## The doc check
 
 Before a review is asked for, `tools/doc_check.py` reads the repo's docs and lists every line the
@@ -297,6 +336,7 @@ the baseline land in one edit. The same list, in one place:
 | --- | --- | --- |
 | `docs/health/files.json` | the health ratchet, the comment budget test, the silent catch test | `python gates/tools/health.py floor --write` for a shrink, a new file or a gone file, which the shared pre-commit runs for you; `floor --write --allow-worse --card <id>` when the owner widens a row |
 | `docs/health/floor.json` | the health ratchet's totals | the same command |
+| `testRatioExempt` in `rules.json` | the health ratchet and the floor | the owner, by hand, with the ledger row beside each file; no command |
 | `docs/health/style.json` | the style contract's doc width and comment width counts | hand written, `"docs": {"docs/X.md": n}` and `"comments": {"File.cs": n}`; no command |
 | `docs/health/warnings.json` | the warning ratchet in the health gate | the gate writes a lower count; the owner raises it by hand and names the ledger row in `card` |
 | a mod's own counts (proof claims and the like) | that mod's own tests | its own README says |

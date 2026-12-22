@@ -10,6 +10,19 @@ gate lives in docs/RELEASE_SCOPE.md.
 
 ## Now (release: 0.3)
 
+- **[MG-59] Leave named files out of the test ratio, not the whole repo** (opened 2026-12-21) [BUILDING]
+  - Done means: a repo can name single files that do not count toward its test lines per production
+    line, so one part let in with few tests no longer lowers the bar for all other code. Each file
+    has its ledger row, the ratio with everything counted in has a lowest number of its own, and
+    every build prints both. A repo that names none sees the same words as before. Patrick
+    exempted three pieces of one mod's build, 2026-12-22T00:59:42Z: "E-1: exempt B5, B6, J",
+    and the only way the check had then lowered that repo's floor for all its code. (Tech:
+    testRatioExempt in rules.json, read by tools/ratio_exempt.py for health.py's ratchet, floor and
+    report; VERSION 0.3.1.)
+  - Verify: Tests/Python/test_ratio_exempt.py is green and each rule in it was turned red once by a
+    planted fault, the unchanged repos print the same lines under both versions, a blind review
+    finds no quiet way past the floor, and .\Check.ps1 is green.
+
 - **[MG-49] Find where the game keeps a battle's win condition** (opened 2026-11-13) [AWAITING-LIVE]
   - Done means: the fact list says where the live game holds what wins and loses a battle, what
     each value means, and whether the game's AI reads it, with two unlike proofs signed off by
