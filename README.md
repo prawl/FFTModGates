@@ -10,7 +10,7 @@ gate measures can get worse, and the copy itself cannot drift from what was publ
 | --- | --- | --- |
 | `Logging/` | The logger every mod writes through (ILogger, ModLogger, FileConsoleLogger, NullLogger, ScopedLogger), compiled into the mod's own DLL as linked source | Its `LogVerb.cs` in the `ModGates.Logging` namespace |
 | `Tests/` | The shared contract tests and the helpers they read the repo through, compiled into the mod's test project | Its `rules.json` and the baselines under `docs/health` |
-| `tools/health.py` | The code health report, the ratchet, the floor and the per-file rows; the files left out of the test ratio are read in `ratio_exempt.py`, with tests in `Tests/Python` | Nothing beyond `rules.json` |
+| `tools/health.py` | The code health report, the ratchet, the floor and the per-file rows; the files left out of the test ratio are read in `ratio_exempt.py` and an owner's leave in `leave.py`, with tests in `Tests/Python` | Nothing beyond `rules.json` |
 | `tools/manifest.py` | The fingerprint list, so the copy cannot drift | Nothing |
 | `tools/doc_check.py` | The doc check: the doc lines a repo's own list rejects, flagged before a review is asked for; the rule kinds sit in `doc_kinds.py` and the reader in `doc_tree.py`, with tests in `Tests/Python` | Its `docs/doc_check.json`, or none, and the check is skipped |
 | `tools/style_scan.py` | The one second read of the comment and style rules, run after each edit by the shared setup's hook and by hand before `dotnet test`; the rules sit beside it in `style_rules.py` | Nothing beyond `rules.json` |
@@ -182,7 +182,8 @@ file to its row on every build.
 - Widening a row or a total is the owner's call. Every refusal ends with a Backlog row to paste
   that names the rule it wanted to bend and why, under the next free ledger id. The owner then
   runs `floor --write --allow-worse --card <id>` citing that row. The records remember the card,
-  and the ratchet judges a widened key at HEAD alone, so the override survives CI's base ref. A
+  and the ratchet judges a widened key at HEAD alone, so the override survives CI's base ref. Every
+  build prints one line for each such key, with its row and the floor it now stands at. A
   pile of such rows against one rule says the rule is wrong, not the code.
 
 ## Files left out of the test ratio

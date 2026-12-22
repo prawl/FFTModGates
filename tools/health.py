@@ -59,6 +59,7 @@ import time
 import sys
 import tarfile
 
+import leave
 import ratio_exempt
 
 RULES_FILE = "rules.json"
@@ -903,18 +904,8 @@ def confession():
 
 
 def valid_allowances(rec, ref):
-    """The keys a record widened under a card that is a row of the ledger at ref, the changelog included
-    so a shipped card still explains its widening, and a note per card that is not."""
-    allowed, notes = {}, []
-    ledger = None
-    for key, card in (rec or {}).get("allowed", {}).items():
-        if ledger is None:
-            ledger = ledger_text(TODO_FILE, ref) + ledger_text(CHANGELOG_FILE, ref)
-        if has_card(ledger, card):
-            allowed[key] = card
-        else:
-            notes.append("%s was widened under %s, which is not a row of the ledger at %s; the allowance is ignored." % (key, card, ref))
-    return allowed, notes
+    """leave.valid by the ledger at ref, the changelog included so a shipped card still explains its widening."""
+    return leave.valid(rec, ref, lambda: ledger_text(TODO_FILE, ref) + ledger_text(CHANGELOG_FILE, ref), has_card)
 
 
 def shield(records, floors, head_floor, allowed):
@@ -941,7 +932,7 @@ def ratchet_memory(base_ref):
     records = since_adoption(records, floors)
     if head_floor:
         allowed, bad = valid_allowances(head_floor, "HEAD")
-        notes += bad
+        notes += bad + leave.totals(head_floor, allowed, {key: label for key, label, _ in RATCHET_ROWS})
         shield(records, floors, head_floor, allowed)
     if not records and not floors:
         working = load_floor()
@@ -997,7 +988,7 @@ def ratchet_files(files, base_ref):
     head_rec = load_files_record("HEAD")
     head = rows_of(head_rec)
     allowed, notes = valid_allowances(head_rec, "HEAD")
-    for note in notes:
+    for note in notes + leave.rows(head, allowed, FILE_LABELS):
         print("  -> " + note)
     base_rec = load_files_record(base_ref) if base_ref else None
     others = [rows_of(base_rec)] if base_rec else []
