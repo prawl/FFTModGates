@@ -144,10 +144,6 @@ gate lives in docs/RELEASE_SCOPE.md.
   a word, and no test shows that a fall is measured against main's record. (Tech: cmd_ratchet in
   tools/health.py, tools/ratio_exempt.py; from the second blind review of MG-59. Its first point,
   a line for every leave, went out as MG-61.)
-- [MG-61] 2026-12-22: A build now says when a number has been let fall under its floor, so nobody
-  misses that the bar is down. It names the number or the file, the floor it stands at now and the
-  ledger row that allowed it. A repo with no such leave sees the same words as before. (Tech:
-  tools/leave.py, called by ratchet_memory and ratchet_files in tools/health.py; version 0.3.2.)
 
 ## Walled (blocked by engine / external)
 

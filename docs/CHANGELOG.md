@@ -8,6 +8,11 @@ with a date and no hash.
 
 ## 0.3 cycle
 
+- [MG-61] SHIPPED 522a260 2026-12-22: A build now says when a number has been let fall under its
+  floor, so nobody misses that the bar is down. It names the number or the file, the floor it
+  stands at now and the ledger row that allowed it. A repo with no such leave sees the same words
+  as before. (Tech: tools/leave.py, called by ratchet_memory and ratchet_files in tools/health.py;
+  tagged v0.3.2; one blind review, no blocker.)
 - [MG-59] SHIPPED 593ce3e 2026-12-21: A repo can now leave named files out of its test line
   count, so one part let in with few tests no longer lowers the bar for all its other code. Every
   build prints both numbers and names each file that joins the list. A repo that names none sees
