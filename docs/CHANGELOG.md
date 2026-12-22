@@ -8,6 +8,13 @@ with a date and no hash.
 
 ## 0.3 cycle
 
+- [MG-59] SHIPPED 593ce3e 2026-12-21: A repo can now leave named files out of its test line
+  count, so one part let in with few tests no longer lowers the bar for all its other code. Every
+  build prints both numbers and names each file that joins the list. A repo that names none sees
+  the same words as before. Patrick exempted three pieces of one mod's build,
+  2026-12-22T00:59:42Z: "E-1: exempt B5, B6, J". (Tech: testRatioExempt in rules.json, read by
+  tools/ratio_exempt.py for health.py's ratchet, floor and report; tagged v0.3.1; two blind
+  reviews, two blockers in the first and none in the second; what the second left is MG-60.)
 - [MG-58] SHIPPED cb5dffa 2026-12-02: The table of which mod runs which rulebook now shows all
   five mods on v0.3.0, so nobody reads an old version off it. Patrick asked for it as the top
   to do item, and it went up on his word. (Tech: README.md "Who is on it"; Treasure Master

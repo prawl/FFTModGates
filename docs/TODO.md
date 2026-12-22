@@ -10,19 +10,6 @@ gate lives in docs/RELEASE_SCOPE.md.
 
 ## Now (release: 0.3)
 
-- **[MG-59] Leave named files out of the test ratio, not the whole repo** (opened 2026-12-21) [BUILDING]
-  - Done means: a repo can name single files that do not count toward its test lines per production
-    line, so one part let in with few tests no longer lowers the bar for all other code. Each file
-    has its ledger row, the ratio with everything counted in has a lowest number of its own, and
-    every build prints both. A repo that names none sees the same words as before. Patrick
-    exempted three pieces of one mod's build, 2026-12-22T00:59:42Z: "E-1: exempt B5, B6, J",
-    and the only way the check had then lowered that repo's floor for all its code. (Tech:
-    testRatioExempt in rules.json, read by tools/ratio_exempt.py for health.py's ratchet, floor and
-    report; VERSION 0.3.1.)
-  - Verify: Tests/Python/test_ratio_exempt.py is green and each rule in it was turned red once by a
-    planted fault, the unchanged repos print the same lines under both versions, a blind review
-    finds no quiet way past the floor, and .\Check.ps1 is green.
-
 - **[MG-49] Find where the game keeps a battle's win condition** (opened 2026-11-13) [AWAITING-LIVE]
   - Done means: the fact list says where the live game holds what wins and loses a battle, what
     each value means, and whether the game's AI reads it, with two unlike proofs signed off by
@@ -151,6 +138,14 @@ gate lives in docs/RELEASE_SCOPE.md.
   and one into a left-out subfolder reads as dead. Low stakes, since a gate runs in a full
   checkout. (Tech: Tree in tools/doc_tree.py keeps only
   files on disk in working tree mode; skip-worktree entries could count as present.)
+
+- [MG-60] 2026-12-21: A build says nothing while a repo has been given leave to fall under its
+  floor, so nobody sees that the bar is down. Print a line for each such leave with the number it
+  allows and its ledger row. This one comes first. Three smaller holes in the same check wait here
+  too. Taking a file off the left out list isn't named, the recorded number with every file counted
+  can be lowered by hand without a word, and no test shows that a fall is measured against main's
+  record. (Tech: allowances in docs/health/floor.json, valid_allowances and cmd_ratchet in
+  tools/health.py, tools/ratio_exempt.py; from the second blind review of MG-59.)
 
 ## Walled (blocked by engine / external)
 
