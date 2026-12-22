@@ -955,7 +955,7 @@ def exempt_refused(now, files, ref="HEAD"):
     """Prints what the test ratio leaves out, on every build, and refuses a list that cannot stand."""
     if not EXEMPT.on:
         return False
-    for line in EXEMPT.lines(now, read_at(ref, RULES_FILE), ref):
+    for line in EXEMPT.lines(now, files, ref, lambda path: read_at(ref, path), load_floor(ref)):
         print("  -> " + line)
     ledger = ledger_text(TODO_FILE) + ledger_text(CHANGELOG_FILE)
     faults = EXEMPT.faults(now, files, lambda card: has_card(ledger, card))

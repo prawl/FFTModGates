@@ -216,8 +216,10 @@ that goes away comes off the list in the commit that removes it.
   list with no `lowest`. `--allow-worse` does not get past any of these.
 - Every build prints how many files are left out and both ratios, green or red. It also names each
   file added since the ref it judges against, the main branch on a local build, with its row, and
-  says so when `lowest` has moved. The floor and the release records keep both ratios, and
-  `docs/HEALTH.md` shows both.
+  says so when a file's row or `lowest` has moved. When the ratio with every file counted in is
+  lower than it was there, it says what it was and names each left out file whose line count
+  changed, so untested code put into one shows. The floor and the release records keep both
+  ratios, and `docs/HEALTH.md` shows both.
 - After adding files, run `python gates/tools/health.py floor --write` and commit
   `docs/health/floor.json` with `rules.json`, which the shared pre-commit does for you.
 

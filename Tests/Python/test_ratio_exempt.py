@@ -224,6 +224,37 @@ class VisibleTests(ExemptCase):
         self.write_rules(BOTH, lowest=0.2)
         self.assertIn("  -> Its lowest allowed was 0.6 at HEAD.\n", self.ratchet()[1])
 
+    def test_a_lower_ratio_with_every_file_says_what_it_was_and_which_left_out_files_changed(self):
+        base = self.floor_and_commit()
+        self.assertNotIn("it was", self.ratchet(base)[1])
+        self.repo.write("Prod/New.cs", lines_of("fresh", 31))
+        self.repo.write("Tests/NewTests.cs", lines_of("freshTest", 4))
+        for ref, (_code, out) in (("HEAD", self.ratchet()), (base, self.ratchet(base))):
+            self.assertIn("  -> With every file counted in it was 0.625 at %s.\n" % ref, out)
+            self.assertIn("  -> Left out files whose lines changed since %s: Prod/New.cs +1, "
+                          "Tests/NewTests.cs -1.\n" % ref, out)
+
+    def test_a_lower_ratio_from_a_file_off_the_list_names_no_left_out_file(self):
+        self.repo.write("Tests/MoreTests.cs", lines_of("more", 20))
+        self.floor_and_commit()
+        self.repo.write("Prod/Other.cs", lines_of("other", 1))
+        self.write_rules(BOTH, lowest=0.6)
+        out = self.ratchet()[1]
+        self.assertIn("it was 1.125 at HEAD.", out)
+        self.assertNotIn("lines changed", out)
+
+    def test_a_file_moved_to_another_row_says_so(self):
+        self.repo.write("docs/TODO.md", LEDGER + "- [XX-8] 2026-12-21: Another row.\n")
+        self.floor_and_commit()
+        self.write_rules(dict(BOTH, **{"Prod/New.cs": "XX-8"}), lowest=0.6)
+        self.assertIn("  -> Prod/New.cs is left out under XX-8, and was under XX-7 at HEAD.\n",
+                      self.ratchet()[1])
+
+    def test_the_count_of_each_kind_stands_in_its_own_place(self):
+        self.repo.write("Prod/Second.cs", lines_of("second", 1))
+        self.write_rules(dict(BOTH, **{"Prod/Second.cs": "XX-7"}), lowest=0.6)
+        self.assertIn("with 2 production and 1 test files left out", self.ratchet()[1])
+
     def test_the_release_page_shows_both_ratios(self):
         self.floor_and_commit()
         health.configure(self.repo.root)

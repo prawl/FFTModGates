@@ -19,6 +19,9 @@ SHAPE = "%s in rules.json needs files, each path with its ledger row, and lowest
 SUMMARY = ("Test line ratio: %.2f with %d production and %d test files left out, "
            "%.3f with every file counted in, lowest allowed %s.")
 ADDED = "Newly left out of it since %s, under %s: %s."
+OTHER_ROW = "%s is left out under %s, and was under %s at %s."
+FELL = "With every file counted in it was %.3f at %s."
+CHANGED = "Left out files whose lines changed since %s: %s."
 NO_FILE = "%s is on the list and is no production or test file here, by exact path, one file each"
 NO_ROW = "%s is left out under %s, which is not a row of the ledger"
 UNDER = ("test lines per production line with every file counted in: %.4f, the lowest allowed is "
@@ -49,6 +52,10 @@ def line_ratio(tests, prod):
     return test_lines / prod_lines if prod_lines else 0
 
 
+def count(text):
+    return len((text or "").split("\n"))
+
+
 def a_lowest(value):
     real = isinstance(value, (int, float)) and not isinstance(value, bool)
     return value if real and math.isfinite(value) and value > 0 else None
@@ -75,17 +82,27 @@ class Exempt:
             ratio["exempt_test_files"] = len(tests) - len(rest[0])
         return ratio
 
-    def lines(self, snap, old_text, ref):
-        """What every build prints. old_text is the rules.json at ref, so a new name shows."""
+    def lines(self, snap, texts, ref, read, floor):
+        """What every build prints. texts is the files counted, read gives a file's text at ref and
+        floor is the record at ref, so a new name and a lower ratio both show."""
         if not self.whole:
             return []
         left_out = snap["exempt_prod_files"], snap["exempt_test_files"]
         out = [SUMMARY % (snap["test_ratio"], *left_out, snap["test_ratio_all"], self.lowest)]
-        old, added = Exempt(json.loads(old_text or "{}")), collections.defaultdict(list)
+        old, added = Exempt(json.loads(read("rules.json") or "{}")), collections.defaultdict(list)
         for path in sorted(set(self.files) - set(old.files)):
             added[str(self.files[path])].append(path)
         for card, paths in sorted(added.items()):
             out.append(ADDED % (ref, card, ", ".join(paths)))
+        both = sorted(set(self.files) & set(old.files))
+        out += [OTHER_ROW % (p, self.files[p], old.files[p], ref) for p in both
+                if self.files[p] != old.files[p]]
+        was = ((floor or {}).get("snapshot") or {}).get("test_ratio_all")
+        if was and snap["test_ratio_all"] < was:
+            out.append(FELL % (was, ref))
+            moved = [(p, count(texts.get(p)) - count(read(p))) for p in both]
+            named = ["%s %+d" % (p, n) for p, n in moved if n]
+            out += [CHANGED % (ref, ", ".join(named))] if named else []
         if old.whole and old.lowest != self.lowest:
             out.append("Its lowest allowed was %s at %s." % (old.lowest, ref))
         return out
